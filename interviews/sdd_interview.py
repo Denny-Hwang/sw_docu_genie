@@ -2,27 +2,16 @@
 import streamlit as st
 from utils.state import save_step_data, get_step_data, next_step, prev_step
 
-SDD_STEPS = [
-    "Architecture Overview",
-    "Component Design",
-    "Class Design",
-    "Data Design",
-    "API/Interface Design",
-    "Sequence Flows",
-    "Error Handling & Logging",
-    "Deployment Architecture",
-    "Review & Generate",
-]
-
 
 def render_progress():
     """Render interview progress bar."""
+    active = _get_active_steps()
     current = st.session_state.current_step
-    total = len(SDD_STEPS)
+    total = len(active)
     st.progress(current / (total - 1) if total > 1 else 0)
 
     cols = st.columns(total)
-    for i, (col, step_name) in enumerate(zip(cols, SDD_STEPS)):
+    for i, (col, step_def) in enumerate(zip(cols, active)):
         with col:
             if i < current:
                 st.markdown(f"<div style='text-align:center;font-size:11px;color:#4CAF50;'>&#10003;</div>", unsafe_allow_html=True)
@@ -34,6 +23,8 @@ def render_progress():
 
 def step_architecture():
     """Step 1: Architecture overview."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("1. Architecture Overview")
     st.info(
         "**What we need:** The high-level architecture pattern and technology decisions "
@@ -90,19 +81,43 @@ def step_architecture():
         height=150,
     )
 
-    tech_decisions = st.text_area(
-        "Key Technology Decisions & Rationale",
-        value=saved.get("tech_decisions", ""),
-        placeholder="e.g.,\n- Python/FastAPI: High performance async, automatic OpenAPI docs\n- PostgreSQL: ACID compliance, JSON support, mature ecosystem\n- Redis: In-memory caching for session data and frequent queries\n- Docker + Kubernetes: Container orchestration for scalability\n- React + TypeScript: Type safety, component reusability",
-        height=120,
-    )
+    # Essential: hide these fields
+    if mode != "essential":
+        tech_decisions = st.text_area(
+            "Key Technology Decisions & Rationale",
+            value=saved.get("tech_decisions", ""),
+            placeholder="e.g.,\n- Python/FastAPI: High performance async, automatic OpenAPI docs\n- PostgreSQL: ACID compliance, JSON support, mature ecosystem\n- Redis: In-memory caching for session data and frequent queries\n- Docker + Kubernetes: Container orchestration for scalability\n- React + TypeScript: Type safety, component reusability",
+            height=120,
+        )
 
-    arch_diagram_description = st.text_area(
-        "System Architecture Diagram Description",
-        value=saved.get("arch_diagram_description", ""),
-        placeholder="Describe the components and their connections for the architecture diagram.\n\ne.g.,\n- Client (Browser) -> Nginx (Reverse Proxy) -> API Gateway\n- API Gateway -> User Service, Product Service, Order Service\n- All Services -> PostgreSQL Database\n- All Services -> Redis Cache\n- Order Service -> Stripe Payment API\n- User Service -> SendGrid Email API",
-        height=130,
-    )
+        arch_diagram_description = st.text_area(
+            "System Architecture Diagram Description",
+            value=saved.get("arch_diagram_description", ""),
+            placeholder="Describe the components and their connections for the architecture diagram.\n\ne.g.,\n- Client (Browser) -> Nginx (Reverse Proxy) -> API Gateway\n- API Gateway -> User Service, Product Service, Order Service\n- All Services -> PostgreSQL Database\n- All Services -> Redis Cache\n- Order Service -> Stripe Payment API\n- User Service -> SendGrid Email API",
+            height=130,
+        )
+    else:
+        tech_decisions = ""
+        arch_diagram_description = ""
+
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        adr = st.text_area(
+            "Architecture Decision Records (ADR)",
+            value=saved.get("adr", ""),
+            placeholder="Decision: ...\nContext: ...\nConsequences: ...",
+            height=120,
+        )
+        quality_attributes = st.text_area(
+            "Quality Attribute Scenarios",
+            value=saved.get("quality_attributes", ""),
+            placeholder="e.g.,\n- Performance: The system shall respond to API requests within 200ms under normal load\n- Scalability: The system shall handle 10x traffic spikes without degradation\n- Availability: 99.9% uptime SLA",
+            height=120,
+        )
+    else:
+        adr = ""
+        quality_attributes = ""
 
     col1, col2 = st.columns([1, 1])
     with col2:
@@ -110,18 +125,24 @@ def step_architecture():
             if arch_pattern == "-- Select --" or not arch_description:
                 st.error("Please select an architecture pattern and provide a description.")
             else:
-                save_step_data("architecture", {
+                save_data = {
                     "arch_pattern": arch_pattern,
                     "arch_description": arch_description,
                     "tech_decisions": tech_decisions,
                     "arch_diagram_description": arch_diagram_description,
-                })
+                }
+                if mode == "professional":
+                    save_data["adr"] = adr
+                    save_data["quality_attributes"] = quality_attributes
+                save_step_data("architecture", save_data)
                 next_step()
                 st.rerun()
 
 
 def step_component_design():
     """Step 2: Component/module design."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("2. Component Design")
     st.info(
         "**What we need:** Break down the system into major components/modules "
@@ -179,24 +200,56 @@ OrderModule -> PaymentGateway
                 height=80,
                 key=f"comp_resp_{i}",
             )
-            interfaces_provided = st.text_area(
-                "Interfaces Provided (APIs/Functions exposed)",
-                value=existing_item.get("interfaces_provided", ""),
-                placeholder="e.g.,\n- login(email, password) -> JWT token\n- register(userData) -> User\n- validateToken(token) -> UserInfo\n- refreshToken(refreshToken) -> JWT token",
-                height=80,
-                key=f"comp_intf_{i}",
-            )
-            dependencies = st.text_input(
-                "Dependencies",
-                value=existing_item.get("dependencies", ""),
-                placeholder="e.g., Database, Redis, EmailService",
-                key=f"comp_deps_{i}",
-            )
-            components.append({
+
+            # Essential: hide these fields
+            if mode != "essential":
+                interfaces_provided = st.text_area(
+                    "Interfaces Provided (APIs/Functions exposed)",
+                    value=existing_item.get("interfaces_provided", ""),
+                    placeholder="e.g.,\n- login(email, password) -> JWT token\n- register(userData) -> User\n- validateToken(token) -> UserInfo\n- refreshToken(refreshToken) -> JWT token",
+                    height=80,
+                    key=f"comp_intf_{i}",
+                )
+                dependencies = st.text_input(
+                    "Dependencies",
+                    value=existing_item.get("dependencies", ""),
+                    placeholder="e.g., Database, Redis, EmailService",
+                    key=f"comp_deps_{i}",
+                )
+            else:
+                interfaces_provided = ""
+                dependencies = ""
+
+            # Professional: extra fields
+            if mode == "professional":
+                st.markdown("#### \U0001f52c Professional Details")
+                sla = st.text_area(
+                    "SLA per Component",
+                    value=existing_item.get("sla", ""),
+                    placeholder="e.g.,\n- Availability: 99.9%\n- Response time: p95 < 200ms\n- Throughput: 1000 req/s",
+                    height=80,
+                    key=f"comp_sla_{i}",
+                )
+                resilience = st.text_area(
+                    "Resilience Patterns",
+                    value=existing_item.get("resilience", ""),
+                    placeholder="e.g., Circuit breaker, Retry with backoff, Bulkhead, Timeout",
+                    height=80,
+                    key=f"comp_resilience_{i}",
+                )
+            else:
+                sla = ""
+                resilience = ""
+
+            comp_data = {
                 "name": name, "responsibility": responsibility,
                 "interfaces_provided": interfaces_provided,
                 "dependencies": dependencies,
-            })
+            }
+            if mode == "professional":
+                comp_data["sla"] = sla
+                comp_data["resilience"] = resilience
+            components.append(comp_data)
 
     col1, col2 = st.columns([1, 1])
     with col1:
@@ -220,6 +273,8 @@ OrderModule -> PaymentGateway
 
 def step_class_design():
     """Step 3: Class/object design."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("3. Class Design")
     st.info(
         "**What we need:** Key classes, their attributes, methods, and relationships. "
@@ -310,10 +365,36 @@ Class: Order
                 height=70,
                 key=f"cls_rels_{i}",
             )
-            classes.append({
+
+            # Professional: extra fields
+            if mode == "professional":
+                st.markdown("#### \U0001f52c Professional Details")
+                pattern_justification = st.text_area(
+                    "Design Pattern Justification",
+                    value=existing_item.get("pattern_justification", ""),
+                    placeholder="e.g.,\n- Repository Pattern: Abstracts data access, enables unit testing\n- Factory Pattern: Encapsulates object creation logic\n- Observer Pattern: Decouples event producers from consumers",
+                    height=80,
+                    key=f"cls_pattern_{i}",
+                )
+                solid_analysis = st.text_area(
+                    "SOLID Principles Analysis",
+                    value=existing_item.get("solid_analysis", ""),
+                    placeholder="e.g.,\n- SRP: Each class has a single responsibility\n- OCP: Extension via interfaces, not modification\n- LSP: Subtypes are substitutable for base types\n- ISP: Interfaces are client-specific\n- DIP: Depend on abstractions, not concretions",
+                    height=80,
+                    key=f"cls_solid_{i}",
+                )
+            else:
+                pattern_justification = ""
+                solid_analysis = ""
+
+            cls_data = {
                 "name": cls_name, "attributes": cls_attrs,
                 "methods": cls_methods, "relationships": cls_relationships,
-            })
+            }
+            if mode == "professional":
+                cls_data["pattern_justification"] = pattern_justification
+                cls_data["solid_analysis"] = solid_analysis
+            classes.append(cls_data)
 
     class_diagram_notes = st.text_area(
         "Additional Class Diagram Notes",
@@ -343,6 +424,8 @@ Class: Order
 
 def step_data_design():
     """Step 4: Database/data design."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("4. Data Design")
     st.info(
         "**What we need:** Database schema, table definitions, indexes, "
@@ -402,52 +485,87 @@ CREATE INDEX idx_orders_status ON orders(status);
         height=200,
     )
 
-    indexes_constraints = st.text_area(
-        "Indexes & Constraints",
-        value=saved.get("indexes_constraints", ""),
-        placeholder="e.g.,\n- UNIQUE index on users.email\n- INDEX on orders.user_id (FK queries)\n- INDEX on orders.status (filtering)\n- INDEX on orders.created_at (date range queries)\n- CHECK constraint: orders.total >= 0",
-        height=100,
-    )
+    # Essential: hide these fields
+    if mode != "essential":
+        indexes_constraints = st.text_area(
+            "Indexes & Constraints",
+            value=saved.get("indexes_constraints", ""),
+            placeholder="e.g.,\n- UNIQUE index on users.email\n- INDEX on orders.user_id (FK queries)\n- INDEX on orders.status (filtering)\n- INDEX on orders.created_at (date range queries)\n- CHECK constraint: orders.total >= 0",
+            height=100,
+        )
 
-    data_access_patterns = st.text_area(
-        "Key Data Access Patterns",
-        value=saved.get("data_access_patterns", ""),
-        placeholder="e.g.,\n- Get user by email (login): SELECT * FROM users WHERE email = ?\n- Get user's orders: SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC\n- Search products: Full-text search on name, description\n- Dashboard aggregation: COUNT orders by status, SUM revenue by month",
-        height=100,
-    )
+        data_access_patterns = st.text_area(
+            "Key Data Access Patterns",
+            value=saved.get("data_access_patterns", ""),
+            placeholder="e.g.,\n- Get user by email (login): SELECT * FROM users WHERE email = ?\n- Get user's orders: SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC\n- Search products: Full-text search on name, description\n- Dashboard aggregation: COUNT orders by status, SUM revenue by month",
+            height=100,
+        )
 
-    caching_strategy = st.text_area(
-        "Caching Strategy",
-        value=saved.get("caching_strategy", ""),
-        placeholder="e.g.,\n- User session: Redis with 1-hour TTL\n- Product listing: Redis cache, invalidate on update\n- Dashboard stats: 5-minute cache refresh\n- API response: HTTP cache headers for static content",
-        height=80,
-    )
+        caching_strategy = st.text_area(
+            "Caching Strategy",
+            value=saved.get("caching_strategy", ""),
+            placeholder="e.g.,\n- User session: Redis with 1-hour TTL\n- Product listing: Redis cache, invalidate on update\n- Dashboard stats: 5-minute cache refresh\n- API response: HTTP cache headers for static content",
+            height=80,
+        )
+    else:
+        indexes_constraints = ""
+        data_access_patterns = ""
+        caching_strategy = ""
+
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        data_governance = st.text_area(
+            "Data Governance & Security Classification",
+            value=saved.get("data_governance", ""),
+            placeholder="e.g.,\n- PII fields: email, name, phone (encrypted at rest)\n- Sensitive: password_hash (bcrypt), payment tokens\n- Public: product names, descriptions\n- Data retention: 7 years for financial, 2 years for logs\n- GDPR: Right to deletion, data export",
+            height=120,
+        )
+        backup_recovery = st.text_area(
+            "Backup & Recovery Procedures",
+            value=saved.get("backup_recovery", ""),
+            placeholder="e.g.,\n- Daily automated backups with 30-day retention\n- Point-in-time recovery enabled (5-minute granularity)\n- Cross-region backup replication\n- Recovery Time Objective (RTO): 1 hour\n- Recovery Point Objective (RPO): 5 minutes",
+            height=120,
+        )
+    else:
+        data_governance = ""
+        backup_recovery = ""
 
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="dd_prev", use_container_width=True):
-            save_step_data("data_design", {
+            save_data = {
                 "db_type": db_type, "schema_definition": schema_definition,
                 "indexes_constraints": indexes_constraints,
                 "data_access_patterns": data_access_patterns,
                 "caching_strategy": caching_strategy,
-            })
+            }
+            if mode == "professional":
+                save_data["data_governance"] = data_governance
+                save_data["backup_recovery"] = backup_recovery
+            save_step_data("data_design", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="dd_next", use_container_width=True):
-            save_step_data("data_design", {
+            save_data = {
                 "db_type": db_type, "schema_definition": schema_definition,
                 "indexes_constraints": indexes_constraints,
                 "data_access_patterns": data_access_patterns,
                 "caching_strategy": caching_strategy,
-            })
+            }
+            if mode == "professional":
+                save_data["data_governance"] = data_governance
+                save_data["backup_recovery"] = backup_recovery
+            save_step_data("data_design", save_data)
             next_step()
             st.rerun()
 
 
 def step_api_design():
     """Step 5: API and interface design."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("5. API / Interface Design")
     st.info(
         "**What we need:** Define the APIs and interfaces between components. "
@@ -524,27 +642,56 @@ def step_api_design():
         height=120,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        api_versioning = st.text_area(
+            "API Versioning Strategy",
+            value=saved.get("api_versioning", ""),
+            placeholder="e.g.,\n- URL-based versioning: /api/v1/, /api/v2/\n- Deprecation policy: 6-month sunset period\n- Breaking change communication: changelog + migration guide\n- Version negotiation: Accept-Version header as fallback",
+            height=100,
+        )
+        rate_limiting = st.text_area(
+            "Rate Limiting Specifications",
+            value=saved.get("rate_limiting", ""),
+            placeholder="e.g.,\n- Anonymous: 60 requests/minute\n- Authenticated: 1000 requests/minute\n- Admin: Unlimited\n- Burst: 10 requests/second\n- Headers: X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset",
+            height=100,
+        )
+    else:
+        api_versioning = ""
+        rate_limiting = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="api_prev", use_container_width=True):
-            save_step_data("api_design", {
+            save_data = {
                 "api_style": api_style, "api_endpoints": api_endpoints,
                 "auth_mechanism": auth_mechanism, "response_format": response_format,
-            })
+            }
+            if mode == "professional":
+                save_data["api_versioning"] = api_versioning
+                save_data["rate_limiting"] = rate_limiting
+            save_step_data("api_design", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="api_next", use_container_width=True):
-            save_step_data("api_design", {
+            save_data = {
                 "api_style": api_style, "api_endpoints": api_endpoints,
                 "auth_mechanism": auth_mechanism, "response_format": response_format,
-            })
+            }
+            if mode == "professional":
+                save_data["api_versioning"] = api_versioning
+                save_data["rate_limiting"] = rate_limiting
+            save_step_data("api_design", save_data)
             next_step()
             st.rerun()
 
 
 def step_sequence_flows():
     """Step 6: Define key sequence/interaction flows."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("6. Sequence Flows")
     st.info(
         "**What we need:** Key interaction sequences between components. "
@@ -625,10 +772,27 @@ def step_sequence_flows():
                 height=80,
                 key=f"flow_alt_{i}",
             )
-            flows.append({
+
+            # Professional: extra field
+            if mode == "professional":
+                st.markdown("#### \U0001f52c Professional Details")
+                timeout_retry = st.text_area(
+                    "Timeout & Retry Sequences",
+                    value=existing_item.get("timeout_retry", ""),
+                    placeholder="e.g.,\n- Step 7: Payment timeout after 30s -> Retry up to 3 times with exponential backoff\n- Step 3: Database timeout -> Return 503 Service Unavailable\n- Circuit breaker opens after 5 consecutive failures",
+                    height=80,
+                    key=f"flow_timeout_{i}",
+                )
+            else:
+                timeout_retry = ""
+
+            flow_data = {
                 "name": flow_name, "actors": flow_actors,
                 "steps": flow_steps, "alt": flow_alt,
-            })
+            }
+            if mode == "professional":
+                flow_data["timeout_retry"] = timeout_retry
+            flows.append(flow_data)
 
     col1, col2 = st.columns([1, 1])
     with col1:
@@ -649,6 +813,8 @@ def step_sequence_flows():
 
 def step_error_handling():
     """Step 7: Error handling and logging design."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("7. Error Handling & Logging")
     st.info(
         "**What we need:** Define how the system handles errors, logs events, "
@@ -701,29 +867,58 @@ def step_error_handling():
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        incident_playbook = st.text_area(
+            "Incident Response Playbook",
+            value=saved.get("incident_playbook", ""),
+            placeholder="e.g.,\n- Severity 1 (Critical): Page on-call, 15-min response, war room\n- Severity 2 (Major): Slack alert, 1-hour response\n- Severity 3 (Minor): Ticket creation, next business day\n- Post-incident: Blameless retrospective within 48 hours\n- Communication: Status page update within 5 minutes",
+            height=120,
+        )
+        slo_sli = st.text_area(
+            "SLO/SLI Definitions",
+            value=saved.get("slo_sli", ""),
+            placeholder="e.g.,\n- SLI: Request latency (p50, p95, p99)\n- SLI: Error rate (5xx / total requests)\n- SLI: Availability (successful requests / total)\n- SLO: 99.9% availability (43.8 min/month downtime budget)\n- SLO: p99 latency < 500ms\n- Error budget: 0.1% of requests may fail",
+            height=120,
+        )
+    else:
+        incident_playbook = ""
+        slo_sli = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="err_prev", use_container_width=True):
-            save_step_data("error_handling", {
+            save_data = {
                 "error_strategy": error_strategy,
                 "logging_strategy": logging_strategy,
                 "monitoring": monitoring,
-            })
+            }
+            if mode == "professional":
+                save_data["incident_playbook"] = incident_playbook
+                save_data["slo_sli"] = slo_sli
+            save_step_data("error_handling", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="err_next", use_container_width=True):
-            save_step_data("error_handling", {
+            save_data = {
                 "error_strategy": error_strategy,
                 "logging_strategy": logging_strategy,
                 "monitoring": monitoring,
-            })
+            }
+            if mode == "professional":
+                save_data["incident_playbook"] = incident_playbook
+                save_data["slo_sli"] = slo_sli
+            save_step_data("error_handling", save_data)
             next_step()
             st.rerun()
 
 
 def step_deployment():
     """Step 8: Deployment architecture."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("8. Deployment Architecture")
     st.info(
         "**What we need:** How the system will be deployed, scaled, "
@@ -736,19 +931,19 @@ def step_deployment():
 
 ```
 Production Environment:
-├── Load Balancer (AWS ALB)
-│   ├── Web Server 1 (EC2 / ECS)
-│   ├── Web Server 2 (EC2 / ECS)
-│   └── Web Server 3 (EC2 / ECS)
-├── Database
-│   ├── Primary (RDS PostgreSQL)
-│   └── Read Replica (RDS PostgreSQL)
-├── Cache
-│   └── Redis Cluster (ElastiCache)
-├── Storage
-│   └── S3 Bucket (file uploads)
-└── CDN
-    └── CloudFront (static assets)
+\u251c\u2500\u2500 Load Balancer (AWS ALB)
+\u2502   \u251c\u2500\u2500 Web Server 1 (EC2 / ECS)
+\u2502   \u251c\u2500\u2500 Web Server 2 (EC2 / ECS)
+\u2502   \u2514\u2500\u2500 Web Server 3 (EC2 / ECS)
+\u251c\u2500\u2500 Database
+\u2502   \u251c\u2500\u2500 Primary (RDS PostgreSQL)
+\u2502   \u2514\u2500\u2500 Read Replica (RDS PostgreSQL)
+\u251c\u2500\u2500 Cache
+\u2502   \u2514\u2500\u2500 Redis Cluster (ElastiCache)
+\u251c\u2500\u2500 Storage
+\u2502   \u2514\u2500\u2500 S3 Bucket (file uploads)
+\u2514\u2500\u2500 CDN
+    \u2514\u2500\u2500 CloudFront (static assets)
 ```
 
 **CI/CD Pipeline:**
@@ -790,84 +985,129 @@ Production Environment:
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        rollback_procedures = st.text_area(
+            "Rollback Procedures",
+            value=saved.get("rollback_procedures", ""),
+            placeholder="e.g.,\n- Automatic rollback on health check failure (30s window)\n- Blue-green: Switch traffic back to previous version\n- Database: Migration rollback scripts for each version\n- Feature flags: Disable new features without deployment\n- Manual rollback: One-click revert in CI/CD dashboard",
+            height=120,
+        )
+        disaster_recovery = st.text_area(
+            "Disaster Recovery Plan",
+            value=saved.get("disaster_recovery", ""),
+            placeholder="e.g.,\n- Multi-AZ deployment for high availability\n- Cross-region DR site (warm standby)\n- RTO: 1 hour, RPO: 5 minutes\n- Automated failover for database\n- Regular DR drills (quarterly)\n- Runbook for manual failover procedures",
+            height=120,
+        )
+    else:
+        rollback_procedures = ""
+        disaster_recovery = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="dep_prev", use_container_width=True):
-            save_step_data("deployment", {
+            save_data = {
                 "deploy_environment": deploy_environment,
                 "infrastructure": infrastructure,
                 "cicd": cicd,
                 "scaling_strategy": scaling_strategy,
-            })
+            }
+            if mode == "professional":
+                save_data["rollback_procedures"] = rollback_procedures
+                save_data["disaster_recovery"] = disaster_recovery
+            save_step_data("deployment", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192  Review", key="dep_next", use_container_width=True):
-            save_step_data("deployment", {
+            save_data = {
                 "deploy_environment": deploy_environment,
                 "infrastructure": infrastructure,
                 "cicd": cicd,
                 "scaling_strategy": scaling_strategy,
-            })
+            }
+            if mode == "professional":
+                save_data["rollback_procedures"] = rollback_procedures
+                save_data["disaster_recovery"] = disaster_recovery
+            save_step_data("deployment", save_data)
             next_step()
             st.rerun()
 
 
 def step_review():
     """Step 9: Review all SDD data."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("9. Review & Generate")
     st.success("You've completed all SDD interview steps! Review below.")
 
     data = st.session_state.interview_data
 
     arch = data.get("architecture", {})
-    with st.expander("1. Architecture Overview", expanded=True):
-        st.markdown(f"**Pattern:** {arch.get('arch_pattern', 'N/A')}")
-        st.markdown(f"**Description:** {arch.get('arch_description', 'N/A')}")
-        if arch.get("tech_decisions"):
-            st.markdown(f"**Tech Decisions:**\n{arch['tech_decisions']}")
+    if arch.get("arch_pattern") or arch.get("arch_description"):
+        with st.expander("1. Architecture Overview", expanded=True):
+            st.markdown(f"**Pattern:** {arch.get('arch_pattern', 'N/A')}")
+            st.markdown(f"**Description:** {arch.get('arch_description', 'N/A')}")
+            if arch.get("tech_decisions"):
+                st.markdown(f"**Tech Decisions:**\n{arch['tech_decisions']}")
+            if arch.get("arch_diagram_description"):
+                st.markdown(f"**Diagram Description:**\n{arch['arch_diagram_description']}")
+            if arch.get("adr"):
+                st.markdown(f"**ADR:**\n{arch['adr']}")
+            if arch.get("quality_attributes"):
+                st.markdown(f"**Quality Attributes:**\n{arch['quality_attributes']}")
 
     comp = data.get("components", {})
-    with st.expander("2. Component Design"):
-        for c in comp.get("components", []):
-            if c.get("name"):
-                st.markdown(f"**{c['name']}:** {c.get('responsibility', '')}")
+    if comp.get("components"):
+        with st.expander("2. Component Design"):
+            for c in comp.get("components", []):
+                if c.get("name"):
+                    st.markdown(f"**{c['name']}:** {c.get('responsibility', '')}")
 
     cls = data.get("class_design", {})
-    with st.expander("3. Class Design"):
-        for c in cls.get("classes", []):
-            if c.get("name"):
-                st.markdown(f"**{c['name']}** - Attributes: {len(c.get('attributes', '').splitlines())} | Methods: {len(c.get('methods', '').splitlines())}")
+    if cls.get("classes"):
+        with st.expander("3. Class Design"):
+            for c in cls.get("classes", []):
+                if c.get("name"):
+                    st.markdown(f"**{c['name']}** - Attributes: {len(c.get('attributes', '').splitlines())} | Methods: {len(c.get('methods', '').splitlines())}")
 
     dd = data.get("data_design", {})
-    with st.expander("4. Data Design"):
-        st.markdown(f"**Database:** {dd.get('db_type', 'N/A')}")
-        if dd.get("schema_definition"):
-            st.code(dd["schema_definition"])
+    if dd.get("db_type") or dd.get("schema_definition"):
+        with st.expander("4. Data Design"):
+            st.markdown(f"**Database:** {dd.get('db_type', 'N/A')}")
+            if dd.get("schema_definition"):
+                st.code(dd["schema_definition"])
 
     api = data.get("api_design", {})
-    with st.expander("5. API Design"):
-        st.markdown(f"**Style:** {api.get('api_style', 'N/A')}")
-        if api.get("api_endpoints"):
-            st.markdown(api["api_endpoints"])
+    if api.get("api_style") or api.get("api_endpoints"):
+        with st.expander("5. API Design"):
+            st.markdown(f"**Style:** {api.get('api_style', 'N/A')}")
+            if api.get("api_endpoints"):
+                st.markdown(api["api_endpoints"])
 
     seq = data.get("sequence_flows", {})
-    with st.expander("6. Sequence Flows"):
-        for f in seq.get("flows", []):
-            if f.get("name"):
-                st.markdown(f"- **{f['name']}**: {f.get('actors', '')}")
+    if seq.get("flows"):
+        with st.expander("6. Sequence Flows"):
+            for f in seq.get("flows", []):
+                if f.get("name"):
+                    st.markdown(f"- **{f['name']}**: {f.get('actors', '')}")
 
     err = data.get("error_handling", {})
-    with st.expander("7. Error Handling & Logging"):
-        if err.get("error_strategy"):
+    if err.get("error_strategy"):
+        with st.expander("7. Error Handling & Logging"):
             st.markdown(err["error_strategy"])
 
     dep = data.get("deployment", {})
-    with st.expander("8. Deployment"):
-        if dep.get("deploy_environment"):
+    if dep.get("deploy_environment"):
+        with st.expander("8. Deployment"):
             st.markdown(dep["deploy_environment"])
 
     st.divider()
+
+    active = _get_active_steps()
+    # Exclude the review step itself for jump-to options
+    jump_steps = [s for s in active if s["fn"] != step_review]
 
     col1, col2, col3 = st.columns([1, 1, 1])
     with col1:
@@ -877,8 +1117,8 @@ def step_review():
     with col2:
         edit_step = st.selectbox(
             "Jump to step:",
-            options=list(range(len(SDD_STEPS) - 1)),
-            format_func=lambda x: SDD_STEPS[x],
+            options=list(range(len(jump_steps))),
+            format_func=lambda x: jump_steps[x]["label"],
             key="sdd_review_jump",
         )
         if st.button("Go to Step", key="sdd_review_goto", use_container_width=True):
@@ -891,17 +1131,32 @@ def step_review():
             st.rerun()
 
 
-SDD_STEP_FUNCTIONS = [
-    step_architecture,
-    step_component_design,
-    step_class_design,
-    step_data_design,
-    step_api_design,
-    step_sequence_flows,
-    step_error_handling,
-    step_deployment,
-    step_review,
+# ---------------------------------------------------------------------------
+# Mode-aware step definitions (must come AFTER all step functions)
+# ---------------------------------------------------------------------------
+
+_STEP_DEFS = [
+    {"label": "Architecture Overview", "fn": step_architecture, "modes": {"essential", "standard", "professional"}},
+    {"label": "Component Design", "fn": step_component_design, "modes": {"essential", "standard", "professional"}},
+    {"label": "Class Design", "fn": step_class_design, "modes": {"standard", "professional"}},
+    {"label": "Data Design", "fn": step_data_design, "modes": {"essential", "standard", "professional"}},
+    {"label": "API/Interface Design", "fn": step_api_design, "modes": {"standard", "professional"}},
+    {"label": "Sequence Flows", "fn": step_sequence_flows, "modes": {"standard", "professional"}},
+    {"label": "Error Handling & Logging", "fn": step_error_handling, "modes": {"standard", "professional"}},
+    {"label": "Deployment Architecture", "fn": step_deployment, "modes": {"standard", "professional"}},
+    {"label": "Review & Generate", "fn": step_review, "modes": {"essential", "standard", "professional"}},
 ]
+
+
+def _get_active_steps():
+    """Return only the step definitions that apply to the current mode."""
+    mode = st.session_state.get("detail_mode", "standard")
+    return [s for s in _STEP_DEFS if mode in s["modes"]]
+
+
+def get_step_labels():
+    """Return the labels for the currently active steps."""
+    return [s["label"] for s in _get_active_steps()]
 
 
 def render_sdd_interview():
@@ -909,9 +1164,10 @@ def render_sdd_interview():
     render_progress()
     st.divider()
 
+    active = _get_active_steps()
     current = st.session_state.current_step
-    if current < len(SDD_STEP_FUNCTIONS):
-        SDD_STEP_FUNCTIONS[current]()
+    if current < len(active):
+        active[current]["fn"]()
     else:
         st.session_state.interview_complete = True
         st.rerun()

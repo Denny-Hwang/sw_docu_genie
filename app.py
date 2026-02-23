@@ -5,9 +5,9 @@ Generates professional SRS, SDD, and TDD documents through interactive interview
 import streamlit as st
 from utils.state import init_session_state, reset_interview, save_to_history
 from utils.export import render_copy_button, render_download_button, render_mermaid, render_section_copy_button
-from interviews.srs_interview import render_srs_interview, SRS_STEPS
-from interviews.sdd_interview import render_sdd_interview, SDD_STEPS
-from interviews.tdd_interview import render_tdd_interview, TDD_STEPS
+from interviews.srs_interview import render_srs_interview, get_step_labels as get_srs_labels
+from interviews.sdd_interview import render_sdd_interview, get_step_labels as get_sdd_labels
+from interviews.tdd_interview import render_tdd_interview, get_step_labels as get_tdd_labels
 from generators.srs_generator import generate_srs
 from generators.sdd_generator import generate_sdd
 from generators.tdd_generator import generate_tdd
@@ -19,6 +19,32 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# Mode definitions
+MODE_OPTIONS = {
+    "essential": {
+        "icon": "🚀",
+        "label": "Essential (MVP)",
+        "short": "Essential",
+        "desc": "핵심만 빠르게. 3~4단계의 간단한 인터뷰로 MVP 수준의 문서를 생성합니다. "
+                "프로토타이핑이나 빠른 문서화가 필요할 때 적합합니다.",
+    },
+    "standard": {
+        "icon": "📋",
+        "label": "Standard",
+        "short": "Standard",
+        "desc": "균형 잡힌 문서. 8~9단계의 표준 인터뷰로 대부분의 프로젝트에 적합합니다. "
+                "주요 섹션을 빠짐없이 다루면서도 적절한 수준의 상세도를 유지합니다.",
+    },
+    "professional": {
+        "icon": "🔬",
+        "label": "Professional",
+        "short": "Professional",
+        "desc": "전문가 수준 문서. 추가 심화 질문으로 기업급 품질의 문서를 생성합니다. "
+                "아키텍처 결정 기록(ADR), SLA 정의, 컴플라이언스 요구사항 등 "
+                "Microsoft 개발자 수준의 상세한 SW 설계 문서를 작성할 수 있습니다.",
+    },
+}
 
 # Custom CSS
 st.markdown("""
@@ -76,6 +102,20 @@ st.markdown("""
         border: 1px solid #e0e0e0;
         border-radius: 8px;
     }
+    .mode-card {
+        padding: 12px 16px;
+        border-radius: 8px;
+        border: 2px solid #e0e0e0;
+        text-align: center;
+        min-height: 80px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .mode-card-selected {
+        border-color: #1976D2;
+        background-color: #e3f2fd;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -84,7 +124,7 @@ init_session_state()
 
 
 def render_home():
-    """Render the home page with document type selection."""
+    """Render the home page with mode selector and document type selection."""
     st.markdown('<p class="main-header">SW Document Genie</p>', unsafe_allow_html=True)
     st.markdown(
         '<p class="sub-header">Interactive interview-based SW design document generator. '
@@ -94,8 +134,29 @@ def render_home():
 
     st.divider()
 
+    # --- Mode Selector ---
+    st.markdown("### Detail Level")
+    st.caption("문서의 상세 수준을 선택하세요. 모드에 따라 인터뷰 단계 수와 질문 깊이가 달라집니다.")
+
+    current_mode = st.session_state.detail_mode
+    mode_cols = st.columns(3)
+
+    for i, (mode_key, mode_info) in enumerate(MODE_OPTIONS.items()):
+        with mode_cols[i]:
+            is_selected = current_mode == mode_key
+            btn_type = "primary" if is_selected else "secondary"
+            label = f"{mode_info['icon']} {mode_info['label']}"
+            if st.button(label, key=f"mode_{mode_key}", type=btn_type, use_container_width=True):
+                st.session_state.detail_mode = mode_key
+                st.rerun()
+
+    st.info(MODE_OPTIONS[current_mode]["desc"])
+
+    st.divider()
+
+    # --- Document Type Selection ---
     st.markdown("### Select Document Type")
-    st.caption("Choose the type of document you want to create. Each document is generated through a step-by-step interview process.")
+    st.caption("생성할 문서 유형을 선택하세요. 각 문서는 단계별 인터뷰를 통해 생성됩니다.")
 
     col1, col2, col3 = st.columns(3)
 
@@ -251,7 +312,6 @@ def render_document_view():
     )
 
     if view_mode == "Rendered Preview":
-        # Rendered markdown with copy button
         render_copy_button(doc_content, "Copy Full Document")
         st.divider()
         _render_document_with_mermaid(doc_content)
@@ -288,19 +348,13 @@ def _render_document_with_mermaid(doc_content: str):
 
     for i, part in enumerate(parts):
         if i == 0:
-            # First part is always regular markdown
             st.markdown(part)
         else:
-            # Split at closing ```
             mermaid_end = part.find("```")
             if mermaid_end != -1:
                 mermaid_code = part[:mermaid_end].strip()
                 remaining = part[mermaid_end + 3:]
-
-                # Render Mermaid diagram
                 render_mermaid(mermaid_code)
-
-                # Render remaining markdown
                 if remaining.strip():
                     st.markdown(remaining)
             else:
@@ -334,33 +388,35 @@ def render_sidebar():
         st.markdown("## SW Document Genie")
         st.caption("v1.0 - Interactive Document Generator")
 
-        st.divider()
+        # Home button - only when NOT on home page
+        if st.session_state.current_page != "home" or st.session_state.interview_complete:
+            st.divider()
+            if st.button("🏠 Home", key="nav_home", use_container_width=True):
+                st.session_state.current_page = "home"
+                reset_interview()
+                st.rerun()
 
-        # Navigation
-        if st.button("Home", key="nav_home", use_container_width=True):
-            st.session_state.current_page = "home"
-            st.rerun()
+        # Current interview status
+        if st.session_state.doc_type and (
+            st.session_state.current_page == "interview" or st.session_state.interview_complete
+        ):
+            st.divider()
+            mode_info = MODE_OPTIONS.get(st.session_state.detail_mode, MODE_OPTIONS["standard"])
+            st.markdown(f"**Document:** {st.session_state.doc_type}")
+            st.markdown(f"**Mode:** {mode_info['icon']} {mode_info['short']}")
 
-        st.divider()
-
-        # Current status
-        if st.session_state.doc_type:
-            st.markdown(f"**Current Document:** {st.session_state.doc_type}")
-
-            if st.session_state.current_page == "interview" and not st.session_state.interview_complete:
+            if not st.session_state.interview_complete:
                 doc_type = st.session_state.doc_type
                 if doc_type == "SRS":
-                    steps = SRS_STEPS
+                    steps = get_srs_labels()
                 elif doc_type == "SDD":
-                    steps = SDD_STEPS
+                    steps = get_sdd_labels()
                 else:
-                    steps = TDD_STEPS
+                    steps = get_tdd_labels()
 
                 current = st.session_state.current_step
-                st.markdown(f"**Step:** {current + 1} / {len(steps)}")
-                st.markdown(f"**Current:** {steps[min(current, len(steps) - 1)]}")
+                st.progress((current + 1) / len(steps), text=f"Step {current + 1} / {len(steps)}")
 
-                st.divider()
                 st.markdown("**Steps:**")
                 for i, step in enumerate(steps):
                     if i < current:
@@ -370,25 +426,26 @@ def render_sidebar():
                     else:
                         st.markdown(f"  ⬜ {step}")
 
-        st.divider()
-
-        # Quick start guide
-        with st.expander("How to Use"):
-            st.markdown("""
-1. **Select** a document type (SRS/SDD/TDD)
-2. **Answer** the interview questions at each step
-3. **Review** your answers in the final step
-4. **Generate** the document
-5. **Export** as Markdown or copy to clipboard
+        # How to Use - on home page only
+        if st.session_state.current_page == "home" and not st.session_state.interview_complete:
+            st.divider()
+            with st.expander("How to Use"):
+                st.markdown("""
+1. **Detail Level** 선택 (Essential / Standard / Professional)
+2. **Document Type** 선택 (SRS / SDD / TDD)
+3. 각 단계의 인터뷰 질문에 **답변** 입력
+4. 최종 단계에서 답변 **리뷰**
+5. 문서 **생성** 및 다운로드
 
 **Tips:**
-- Use the examples in each step for guidance
-- You can go back and edit any step
-- Generated documents include Mermaid diagrams
-- Copy individual sections as needed
-            """)
+- Essential: 빠른 프로토타이핑에 적합
+- Standard: 대부분의 프로젝트에 권장
+- Professional: 기업급 상세 문서
+- 각 단계의 예시를 참고하세요
+- 이전 단계로 돌아가 수정 가능
+                """)
 
-        # Document history in sidebar
+        # Document history
         if st.session_state.doc_history:
             st.divider()
             st.markdown("**Recent Documents:**")
