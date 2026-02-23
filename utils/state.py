@@ -8,6 +8,7 @@ def init_session_state():
     defaults = {
         "current_page": "home",
         "doc_type": None,
+        "detail_mode": "standard",
         "current_step": 0,
         "interview_data": {},
         "generated_doc": None,

@@ -16,6 +16,26 @@ def generate_sdd(data: dict) -> str:
     now = datetime.now().strftime("%Y-%m-%d")
     arch_pattern = arch.get("arch_pattern", "N/A")
 
+    # Build dynamic TOC (numbers match body section headers)
+    toc_entries = [("1", "Architecture Overview"), ("2", "Component Design")]
+    if cls and cls.get("classes"):
+        toc_entries.append(("3", "Class Design"))
+    toc_entries.append(("4", "Data Design"))
+    if api and any(api.values()):
+        toc_entries.append(("5", "API / Interface Design"))
+    if seq and seq.get("flows"):
+        toc_entries.append(("6", "Sequence Flows"))
+    if err and any(err.values()):
+        toc_entries.append(("7", "Error Handling & Logging"))
+    if dep and any(dep.values()):
+        toc_entries.append(("8", "Deployment Architecture"))
+    toc_entries.append(("9", "Appendix"))
+
+    toc_md = "\n".join(
+        f"- [{num}. {title}](#{num}-{title.lower().replace(' ', '-').replace('&', '')})"
+        for num, title in toc_entries
+    )
+
     doc = f"""# Software Design Document (SDD)
 
 | Field | Value |
@@ -29,15 +49,7 @@ def generate_sdd(data: dict) -> str:
 
 ## Table of Contents
 
-1. [Architecture Overview](#1-architecture-overview)
-2. [Component Design](#2-component-design)
-3. [Class Design](#3-class-design)
-4. [Data Design](#4-data-design)
-5. [API / Interface Design](#5-api--interface-design)
-6. [Sequence Flows](#6-sequence-flows)
-7. [Error Handling & Logging](#7-error-handling--logging)
-8. [Deployment Architecture](#8-deployment-architecture)
-9. [Appendix](#9-appendix)
+{toc_md}
 
 ---
 
@@ -97,33 +109,33 @@ def generate_sdd(data: dict) -> str:
                 if c.get("dependencies"):
                     doc += f"**Dependencies:** {c['dependencies']}\n\n"
 
-    # Class Design
-    doc += """---
+    # Class Design (only if data exists)
+    if cls and cls.get("classes"):
+        doc += """---
 
 ## 3. Class Design
 
 ### 3.1 Class Overview
 
 """
-    classes = cls.get("classes", [])
-    if classes:
-        # Class diagram
-        doc += "### 3.2 Class Diagram\n\n"
-        doc += _generate_class_diagram(classes)
+        classes = cls.get("classes", [])
+        if classes:
+            doc += "### 3.2 Class Diagram\n\n"
+            doc += _generate_class_diagram(classes)
 
-        doc += "### 3.3 Class Details\n\n"
-        for i, c in enumerate(classes):
-            if c.get("name"):
-                doc += f"#### 3.3.{i+1} {c['name']}\n\n"
-                if c.get("attributes"):
-                    doc += f"**Attributes:**\n\n```\n{c['attributes']}\n```\n\n"
-                if c.get("methods"):
-                    doc += f"**Methods:**\n\n```\n{c['methods']}\n```\n\n"
-                if c.get("relationships"):
-                    doc += f"**Relationships:**\n\n{c['relationships']}\n\n"
+            doc += "### 3.3 Class Details\n\n"
+            for i, c in enumerate(classes):
+                if c.get("name"):
+                    doc += f"#### 3.3.{i+1} {c['name']}\n\n"
+                    if c.get("attributes"):
+                        doc += f"**Attributes:**\n\n```\n{c['attributes']}\n```\n\n"
+                    if c.get("methods"):
+                        doc += f"**Methods:**\n\n```\n{c['methods']}\n```\n\n"
+                    if c.get("relationships"):
+                        doc += f"**Relationships:**\n\n{c['relationships']}\n\n"
 
-    if cls.get("class_diagram_notes"):
-        doc += f"### 3.4 Design Pattern Notes\n\n{cls['class_diagram_notes']}\n\n"
+        if cls.get("class_diagram_notes"):
+            doc += f"### 3.4 Design Pattern Notes\n\n{cls['class_diagram_notes']}\n\n"
 
     # Data Design
     doc += """---
@@ -166,64 +178,65 @@ def generate_sdd(data: dict) -> str:
     if api.get("response_format"):
         doc += f"### 5.4 Response Format & Error Handling\n\n{api['response_format']}\n\n"
 
-    # Sequence Flows
-    doc += """---
+    # Sequence Flows (only if data exists)
+    if seq and seq.get("flows"):
+        doc += """---
 
 ## 6. Sequence Flows
 
 """
-    flows = seq.get("flows", [])
-    for i, flow in enumerate(flows):
-        if flow.get("name"):
-            doc += f"### 6.{i+1} {flow['name']}\n\n"
-            if flow.get("actors"):
-                doc += f"**Participants:** {flow['actors']}\n\n"
+        flows = seq.get("flows", [])
+        for i, flow in enumerate(flows):
+            if flow.get("name"):
+                doc += f"### 6.{i+1} {flow['name']}\n\n"
+                if flow.get("actors"):
+                    doc += f"**Participants:** {flow['actors']}\n\n"
 
-            # Generate Mermaid sequence diagram
-            doc += _generate_sequence_diagram(flow)
+                doc += _generate_sequence_diagram(flow)
 
-            if flow.get("steps"):
-                doc += f"**Detailed Steps:**\n\n{flow['steps']}\n\n"
+                if flow.get("steps"):
+                    doc += f"**Detailed Steps:**\n\n{flow['steps']}\n\n"
 
-            if flow.get("alt"):
-                doc += f"**Alternative/Error Paths:**\n\n{flow['alt']}\n\n"
+                if flow.get("alt"):
+                    doc += f"**Alternative/Error Paths:**\n\n{flow['alt']}\n\n"
 
-    # Error Handling
-    doc += """---
+    # Error Handling (only if data exists)
+    if err and any(err.values()):
+        doc += """---
 
 ## 7. Error Handling & Logging
 
 """
-    if err.get("error_strategy"):
-        doc += f"### 7.1 Error Handling Strategy\n\n{err['error_strategy']}\n\n"
+        if err.get("error_strategy"):
+            doc += f"### 7.1 Error Handling Strategy\n\n{err['error_strategy']}\n\n"
 
-    if err.get("logging_strategy"):
-        doc += f"### 7.2 Logging Strategy\n\n{err['logging_strategy']}\n\n"
+        if err.get("logging_strategy"):
+            doc += f"### 7.2 Logging Strategy\n\n{err['logging_strategy']}\n\n"
 
-    if err.get("monitoring"):
-        doc += f"### 7.3 Monitoring & Alerting\n\n{err['monitoring']}\n\n"
+        if err.get("monitoring"):
+            doc += f"### 7.3 Monitoring & Alerting\n\n{err['monitoring']}\n\n"
 
-    # Deployment
-    doc += """---
+    # Deployment (only if data exists)
+    if dep and any(dep.values()):
+        doc += """---
 
 ## 8. Deployment Architecture
 
 """
-    if dep.get("deploy_environment"):
-        doc += f"### 8.1 Deployment Environment\n\n{dep['deploy_environment']}\n\n"
+        if dep.get("deploy_environment"):
+            doc += f"### 8.1 Deployment Environment\n\n{dep['deploy_environment']}\n\n"
 
-    if dep.get("infrastructure"):
-        doc += f"### 8.2 Infrastructure Components\n\n{dep['infrastructure']}\n\n"
+        if dep.get("infrastructure"):
+            doc += f"### 8.2 Infrastructure Components\n\n{dep['infrastructure']}\n\n"
 
-        # Deployment diagram
-        doc += "### 8.3 Deployment Diagram\n\n"
-        doc += _generate_deployment_diagram(dep)
+            doc += "### 8.3 Deployment Diagram\n\n"
+            doc += _generate_deployment_diagram(dep)
 
-    if dep.get("cicd"):
-        doc += f"### 8.4 CI/CD Pipeline\n\n{dep['cicd']}\n\n"
+        if dep.get("cicd"):
+            doc += f"### 8.4 CI/CD Pipeline\n\n{dep['cicd']}\n\n"
 
-    if dep.get("scaling_strategy"):
-        doc += f"### 8.5 Scaling Strategy\n\n{dep['scaling_strategy']}\n\n"
+        if dep.get("scaling_strategy"):
+            doc += f"### 8.5 Scaling Strategy\n\n{dep['scaling_strategy']}\n\n"
 
     # Appendix
     doc += f"""---

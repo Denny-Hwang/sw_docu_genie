@@ -38,6 +38,28 @@ def generate_srs(data: dict) -> str:
     now = datetime.now().strftime("%Y-%m-%d")
     project_name = overview.get("project_name", "Project")
 
+    # Build dynamic TOC (numbers match body section headers)
+    toc_entries = [("1", "Introduction")]
+    if stakeholders and stakeholders.get("user_types"):
+        toc_entries.append(("2", "Overall Description"))
+        toc_entries.append(("3", "Stakeholders & Users"))
+    toc_entries.append(("4", "Functional Requirements"))
+    if nfr and any(nfr.values()):
+        toc_entries.append(("5", "Non-Functional Requirements"))
+    if ext and any(ext.values()):
+        toc_entries.append(("6", "External Interfaces"))
+    if data_req and any(data_req.values()):
+        toc_entries.append(("7", "Data Requirements"))
+    if use_cases and use_cases.get("use_cases"):
+        toc_entries.append(("8", "Use Cases"))
+    toc_entries.append(("9", "Constraints & Assumptions"))
+    toc_entries.append(("10", "Appendix"))
+
+    toc_md = "\n".join(
+        f"- [{num}. {title}](#{num}-{title.lower().replace(' ', '-').replace('&', '')})"
+        for num, title in toc_entries
+    )
+
     doc = f"""# Software Requirements Specification (SRS)
 ## {project_name}
 
@@ -52,16 +74,7 @@ def generate_srs(data: dict) -> str:
 
 ## Table of Contents
 
-1. [Introduction](#1-introduction)
-2. [Overall Description](#2-overall-description)
-3. [Stakeholders & Users](#3-stakeholders--users)
-4. [Functional Requirements](#4-functional-requirements)
-5. [Non-Functional Requirements](#5-non-functional-requirements)
-6. [External Interfaces](#6-external-interfaces)
-7. [Data Requirements](#7-data-requirements)
-8. [Use Cases](#8-use-cases)
-9. [Constraints & Assumptions](#9-constraints--assumptions)
-10. [Appendix](#10-appendix)
+{toc_md}
 
 ---
 
@@ -88,8 +101,9 @@ def generate_srs(data: dict) -> str:
 
 """
 
-    # Stakeholders
-    doc += """---
+    # Stakeholders (only if data exists)
+    if stakeholders and stakeholders.get("user_types"):
+        doc += """---
 
 ## 2. Overall Description
 
@@ -104,12 +118,12 @@ This section provides a high-level overview of the system context and user chara
 | User Type | Technical Level | Description |
 |-----------|----------------|-------------|
 """
-    for ut in stakeholders.get("user_types", []):
-        if ut.get("name"):
-            doc += f"| {ut['name']} | {ut.get('tech_level', 'N/A')} | {ut.get('description', 'N/A')} |\n"
+        for ut in stakeholders.get("user_types", []):
+            if ut.get("name"):
+                doc += f"| {ut['name']} | {ut.get('tech_level', 'N/A')} | {ut.get('description', 'N/A')} |\n"
 
-    if stakeholders.get("stakeholders"):
-        doc += f"""
+        if stakeholders.get("stakeholders"):
+            doc += f"""
 ### 3.2 Key Stakeholders
 
 {stakeholders["stakeholders"]}
@@ -133,91 +147,95 @@ This section provides a high-level overview of the system context and user chara
                 doc += "\n".join(lines) + "\n"
             doc += "\n"
 
-    # Non-Functional Requirements
-    doc += """---
+    # Non-Functional Requirements (only if data exists)
+    if nfr and any(nfr.values()):
+        doc += """---
 
 ## 5. Non-Functional Requirements
 
 """
-    nfr_sections = [
-        ("performance", "5.1 Performance"),
-        ("security", "5.2 Security"),
-        ("availability", "5.3 Availability & Reliability"),
-        ("scalability", "5.4 Scalability"),
-        ("usability", "5.5 Usability"),
-        ("compatibility", "5.6 Compatibility"),
-    ]
-    for key, title in nfr_sections:
-        val = nfr.get(key, "")
-        if val:
-            doc += f"### {title}\n\n{val}\n\n"
+        nfr_sections = [
+            ("performance", "5.1 Performance"),
+            ("security", "5.2 Security"),
+            ("availability", "5.3 Availability & Reliability"),
+            ("scalability", "5.4 Scalability"),
+            ("usability", "5.5 Usability"),
+            ("compatibility", "5.6 Compatibility"),
+        ]
+        for key, title in nfr_sections:
+            val = nfr.get(key, "")
+            if val:
+                doc += f"### {title}\n\n{val}\n\n"
 
-    # External Interfaces
-    doc += """---
+    # External Interfaces (only if data exists)
+    if ext and any(ext.values()):
+        doc += """---
 
 ## 6. External Interfaces
 
 """
-    ext_sections = [
-        ("user_interfaces", "6.1 User Interfaces"),
-        ("software_interfaces", "6.2 Software Interfaces"),
-        ("hardware_interfaces", "6.3 Hardware Interfaces"),
-        ("communication_interfaces", "6.4 Communication Interfaces"),
-    ]
-    for key, title in ext_sections:
-        val = ext.get(key, "")
-        if val:
-            doc += f"### {title}\n\n{val}\n\n"
+        ext_sections = [
+            ("user_interfaces", "6.1 User Interfaces"),
+            ("software_interfaces", "6.2 Software Interfaces"),
+            ("hardware_interfaces", "6.3 Hardware Interfaces"),
+            ("communication_interfaces", "6.4 Communication Interfaces"),
+        ]
+        for key, title in ext_sections:
+            val = ext.get(key, "")
+            if val:
+                doc += f"### {title}\n\n{val}\n\n"
 
-    # Data Requirements
-    doc += """---
+    # Data Requirements (only if data exists)
+    if data_req and any(data_req.values()):
+        doc += """---
 
 ## 7. Data Requirements
 
 """
-    if data_req.get("data_entities"):
-        doc += f"### 7.1 Data Entities\n\n```\n{data_req['data_entities']}\n```\n\n"
+        if data_req.get("data_entities"):
+            doc += f"### 7.1 Data Entities\n\n```\n{data_req['data_entities']}\n```\n\n"
 
-    if data_req.get("data_relationships"):
-        doc += f"### 7.2 Data Relationships\n\n{data_req['data_relationships']}\n\n"
+        if data_req.get("data_relationships"):
+            doc += f"### 7.2 Data Relationships\n\n{data_req['data_relationships']}\n\n"
 
-        # Generate ER diagram in Mermaid
-        doc += "### 7.3 Entity Relationship Diagram\n\n"
-        doc += _generate_er_diagram(data_req)
+            # Generate ER diagram in Mermaid
+            doc += "### 7.3 Entity Relationship Diagram\n\n"
+            doc += _generate_er_diagram(data_req)
 
-    if data_req.get("data_storage"):
-        doc += f"### 7.4 Data Storage & Retention\n\n{data_req['data_storage']}\n\n"
+        if data_req.get("data_storage"):
+            doc += f"### 7.4 Data Storage & Retention\n\n{data_req['data_storage']}\n\n"
 
-    if data_req.get("data_migration"):
-        doc += f"### 7.5 Data Migration\n\n{data_req['data_migration']}\n\n"
+        if data_req.get("data_migration"):
+            doc += f"### 7.5 Data Migration\n\n{data_req['data_migration']}\n\n"
 
-    # Use Cases
-    doc += """---
+    # Use Cases (only if data exists)
+    if use_cases and use_cases.get("use_cases"):
+        doc += """---
 
 ## 8. Use Cases
 
 """
-    for i, uc in enumerate(use_cases.get("use_cases", [])):
-        if uc.get("title"):
-            doc += f"### 8.{i+1} UC-{i+1:03d}: {uc['title']}\n\n"
-            doc += f"| Field | Description |\n"
-            doc += f"|-------|-------------|\n"
-            doc += f"| **Actor** | {uc.get('actor', 'N/A')} |\n"
-            doc += f"| **Precondition** | {uc.get('precondition', 'N/A')} |\n"
-            doc += f"| **Postcondition** | {uc.get('postcondition', 'N/A')} |\n\n"
+        for i, uc in enumerate(use_cases.get("use_cases", [])):
+            if uc.get("title"):
+                doc += f"### 8.{i+1} UC-{i+1:03d}: {uc['title']}\n\n"
+                doc += f"| Field | Description |\n"
+                doc += f"|-------|-------------|\n"
+                doc += f"| **Actor** | {uc.get('actor', 'N/A')} |\n"
+                doc += f"| **Precondition** | {uc.get('precondition', 'N/A')} |\n"
+                doc += f"| **Postcondition** | {uc.get('postcondition', 'N/A')} |\n\n"
 
-            if uc.get("main_flow"):
-                doc += f"**Main Flow:**\n\n{uc['main_flow']}\n\n"
+                if uc.get("main_flow"):
+                    doc += f"**Main Flow:**\n\n{uc['main_flow']}\n\n"
 
-            if uc.get("alt_flow"):
-                doc += f"**Alternative Flow:**\n\n{uc['alt_flow']}\n\n"
+                if uc.get("alt_flow"):
+                    doc += f"**Alternative Flow:**\n\n{uc['alt_flow']}\n\n"
 
-            if uc.get("exception_flow"):
-                doc += f"**Exception Flow:**\n\n{uc['exception_flow']}\n\n"
+                if uc.get("exception_flow"):
+                    doc += f"**Exception Flow:**\n\n{uc['exception_flow']}\n\n"
 
-            # Generate use case sequence diagram
-            if uc.get("main_flow") and uc.get("actor"):
-                doc += _generate_use_case_diagram(uc, i)
+                # Generate use case sequence diagram
+                if uc.get("main_flow") and uc.get("actor"):
+                    doc += _generate_use_case_diagram(uc, i)
 
     # Constraints
     doc += """---

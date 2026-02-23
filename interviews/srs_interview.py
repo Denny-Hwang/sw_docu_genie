@@ -2,43 +2,22 @@
 import streamlit as st
 from utils.state import save_step_data, get_step_data, next_step, prev_step
 
-SRS_STEPS = [
-    "Project Overview",
-    "Stakeholders & Users",
-    "Functional Requirements",
-    "Non-Functional Requirements",
-    "External Interfaces",
-    "Data Requirements",
-    "Use Cases",
-    "Constraints & Assumptions",
-    "Review & Generate",
-]
-
-
-def render_progress():
-    """Render interview progress bar and step indicators."""
-    current = st.session_state.current_step
-    total = len(SRS_STEPS)
-    st.progress(current / (total - 1) if total > 1 else 0)
-
-    cols = st.columns(total)
-    for i, (col, step_name) in enumerate(zip(cols, SRS_STEPS)):
-        with col:
-            if i < current:
-                st.markdown(f"<div style='text-align:center;font-size:11px;color:#4CAF50;'>&#10003;</div>", unsafe_allow_html=True)
-            elif i == current:
-                st.markdown(f"<div style='text-align:center;font-size:11px;color:#1976D2;font-weight:bold;'>&#9679;</div>", unsafe_allow_html=True)
-            else:
-                st.markdown(f"<div style='text-align:center;font-size:11px;color:#ccc;'>&#9675;</div>", unsafe_allow_html=True)
-
 
 def step_project_overview():
     """Step 1: Gather project overview information."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("1. Project Overview")
-    st.info(
-        "**What we need:** Basic information about your software project. "
-        "This forms the foundation of the entire SRS document."
-    )
+
+    if mode == "essential":
+        st.info(
+            "**What we need:** Basic information about your software project."
+        )
+    else:
+        st.info(
+            "**What we need:** Basic information about your software project. "
+            "This forms the foundation of the entire SRS document."
+        )
 
     with st.expander("Examples & Guidance", expanded=False):
         st.markdown("""
@@ -68,19 +47,24 @@ def step_project_overview():
         height=100,
     )
 
-    project_purpose = st.text_area(
-        "Purpose & Goals *",
-        value=saved.get("project_purpose", ""),
-        placeholder="e.g., The purpose is to replace manual spreadsheet-based inventory tracking with an automated system that reduces human error by 90% and saves 5 hours of manual work per week.",
-        height=100,
-    )
+    # Essential: hide purpose and scope
+    if mode != "essential":
+        project_purpose = st.text_area(
+            "Purpose & Goals *",
+            value=saved.get("project_purpose", ""),
+            placeholder="e.g., The purpose is to replace manual spreadsheet-based inventory tracking with an automated system that reduces human error by 90% and saves 5 hours of manual work per week.",
+            height=100,
+        )
 
-    project_scope = st.text_area(
-        "Project Scope *",
-        value=saved.get("project_scope", ""),
-        placeholder="e.g., The system will cover inventory tracking, order management, and reporting. It will NOT cover accounting, payroll, or CRM functionality.",
-        height=100,
-    )
+        project_scope = st.text_area(
+            "Project Scope *",
+            value=saved.get("project_scope", ""),
+            placeholder="e.g., The system will cover inventory tracking, order management, and reporting. It will NOT cover accounting, payroll, or CRM functionality.",
+            height=100,
+        )
+    else:
+        project_purpose = ""
+        project_scope = ""
 
     tech_stack = st.text_area(
         "Preferred Technology Stack (optional)",
@@ -89,25 +73,69 @@ def step_project_overview():
         height=80,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        references = st.text_area(
+            "References & Standards",
+            value=saved.get("references", ""),
+            placeholder="e.g., IEEE 830-1998, Company Standards, ISO 25010",
+            height=80,
+        )
+        doc_conventions = st.text_area(
+            "Document Conventions",
+            value=saved.get("doc_conventions", ""),
+            placeholder="e.g., Requirement IDs use the format FR-XXX, priorities are High/Medium/Low",
+            height=80,
+        )
+    else:
+        references = ""
+        doc_conventions = ""
+
     col1, col2 = st.columns([1, 1])
     with col2:
         if st.button("Next  \u2192", key="overview_next", use_container_width=True):
-            if not project_name or not project_description or not project_purpose or not project_scope:
-                st.error("Please fill in all required fields (marked with *).")
+            # In essential mode, fewer required fields
+            if mode == "essential":
+                if not project_name or not project_description:
+                    st.error("Please fill in all required fields (marked with *).")
+                else:
+                    save_data = {
+                        "project_name": project_name,
+                        "project_description": project_description,
+                        "project_purpose": project_purpose,
+                        "project_scope": project_scope,
+                        "tech_stack": tech_stack,
+                    }
+                    if mode == "professional":
+                        save_data["references"] = references
+                        save_data["doc_conventions"] = doc_conventions
+                    save_step_data("project_overview", save_data)
+                    next_step()
+                    st.rerun()
             else:
-                save_step_data("project_overview", {
-                    "project_name": project_name,
-                    "project_description": project_description,
-                    "project_purpose": project_purpose,
-                    "project_scope": project_scope,
-                    "tech_stack": tech_stack,
-                })
-                next_step()
-                st.rerun()
+                if not project_name or not project_description or not project_purpose or not project_scope:
+                    st.error("Please fill in all required fields (marked with *).")
+                else:
+                    save_data = {
+                        "project_name": project_name,
+                        "project_description": project_description,
+                        "project_purpose": project_purpose,
+                        "project_scope": project_scope,
+                        "tech_stack": tech_stack,
+                    }
+                    if mode == "professional":
+                        save_data["references"] = references
+                        save_data["doc_conventions"] = doc_conventions
+                    save_step_data("project_overview", save_data)
+                    next_step()
+                    st.rerun()
 
 
 def step_stakeholders():
     """Step 2: Identify stakeholders and users."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("2. Stakeholders & Users")
     st.info(
         "**What we need:** Identify who will use, manage, and benefit from this software. "
@@ -184,12 +212,27 @@ def step_stakeholders():
         height=120,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        raci_matrix = st.text_area(
+            "RACI Matrix",
+            value=saved.get("raci_matrix", ""),
+            placeholder="Responsible/Accountable/Consulted/Informed matrix\ne.g.,\n- Feature Development: R=Dev Team, A=Tech Lead, C=Product Owner, I=Stakeholders\n- Deployment: R=DevOps, A=CTO, C=Dev Team, I=End Users",
+            height=120,
+        )
+    else:
+        raci_matrix = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="stake_prev", use_container_width=True):
-            save_step_data("stakeholders", {
+            save_data = {
                 "num_users": int(num_users), "user_types": user_types, "stakeholders": stakeholders
-            })
+            }
+            if mode == "professional":
+                save_data["raci_matrix"] = raci_matrix
+            save_step_data("stakeholders", save_data)
             prev_step()
             st.rerun()
     with col2:
@@ -197,20 +240,31 @@ def step_stakeholders():
             if not user_types[0].get("name"):
                 st.error("Please define at least one user type.")
             else:
-                save_step_data("stakeholders", {
+                save_data = {
                     "num_users": int(num_users), "user_types": user_types, "stakeholders": stakeholders
-                })
+                }
+                if mode == "professional":
+                    save_data["raci_matrix"] = raci_matrix
+                save_step_data("stakeholders", save_data)
                 next_step()
                 st.rerun()
 
 
 def step_functional_requirements():
     """Step 3: Define functional requirements."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("3. Functional Requirements")
-    st.info(
-        "**What we need:** Specific features and functions the system must provide. "
-        "Be as detailed as possible - these become the development specification."
-    )
+
+    if mode == "essential":
+        st.info(
+            "**What we need:** The key features and functions the system must provide."
+        )
+    else:
+        st.info(
+            "**What we need:** Specific features and functions the system must provide. "
+            "Be as detailed as possible - these become the development specification."
+        )
 
     with st.expander("Examples & Guidance", expanded=False):
         st.markdown("""
@@ -272,10 +326,26 @@ def step_functional_requirements():
                 height=150,
                 key=f"cat_reqs_{i}",
             )
-            categories.append({
+
+            # Professional: extra field per category
+            if mode == "professional":
+                acceptance_criteria = st.text_area(
+                    "Acceptance Criteria",
+                    value=existing_item.get("acceptance_criteria", ""),
+                    placeholder="e.g., Given-When-Then format\nGiven a registered user\nWhen they enter valid credentials\nThen they are redirected to the dashboard within 2 seconds",
+                    height=100,
+                    key=f"cat_accept_{i}",
+                )
+            else:
+                acceptance_criteria = ""
+
+            cat_data = {
                 "name": cat_name,
                 "requirements": requirements_text,
-            })
+            }
+            if mode == "professional":
+                cat_data["acceptance_criteria"] = acceptance_criteria
+            categories.append(cat_data)
 
     col1, col2 = st.columns([1, 1])
     with col1:
@@ -299,6 +369,8 @@ def step_functional_requirements():
 
 def step_nonfunctional_requirements():
     """Step 4: Define non-functional requirements."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("4. Non-Functional Requirements")
     st.info(
         "**What we need:** Quality attributes and constraints that define HOW the system "
@@ -365,29 +437,58 @@ def step_nonfunctional_requirements():
         height=80,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        sla_definitions = st.text_area(
+            "SLA Definitions",
+            value=saved.get("sla_definitions", ""),
+            placeholder="e.g.,\n- Tier 1 (Critical): Response within 15 minutes, resolution within 4 hours\n- Tier 2 (Major): Response within 1 hour, resolution within 8 hours\n- Tier 3 (Minor): Response within 4 hours, resolution within 48 hours",
+            height=100,
+        )
+        compliance_regulatory = st.text_area(
+            "Compliance & Regulatory",
+            value=saved.get("compliance_regulatory", ""),
+            placeholder="e.g.,\n- GDPR: Data processing agreements, right to be forgotten\n- HIPAA: PHI encryption, audit trails\n- SOC 2 Type II: Annual compliance audit\n- PCI-DSS: For payment card data handling",
+            height=100,
+        )
+    else:
+        sla_definitions = ""
+        compliance_regulatory = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="nfr_prev", use_container_width=True):
-            save_step_data("nonfunctional_requirements", {
+            save_data = {
                 "performance": performance, "security": security,
                 "availability": availability, "scalability": scalability,
                 "usability": usability, "compatibility": compatibility,
-            })
+            }
+            if mode == "professional":
+                save_data["sla_definitions"] = sla_definitions
+                save_data["compliance_regulatory"] = compliance_regulatory
+            save_step_data("nonfunctional_requirements", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="nfr_next", use_container_width=True):
-            save_step_data("nonfunctional_requirements", {
+            save_data = {
                 "performance": performance, "security": security,
                 "availability": availability, "scalability": scalability,
                 "usability": usability, "compatibility": compatibility,
-            })
+            }
+            if mode == "professional":
+                save_data["sla_definitions"] = sla_definitions
+                save_data["compliance_regulatory"] = compliance_regulatory
+            save_step_data("nonfunctional_requirements", save_data)
             next_step()
             st.rerun()
 
 
 def step_external_interfaces():
     """Step 5: Define external interfaces."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("5. External Interfaces")
     st.info(
         "**What we need:** All external systems, APIs, and interfaces this software "
@@ -449,31 +550,60 @@ def step_external_interfaces():
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        protocol_specifications = st.text_area(
+            "Protocol Specifications",
+            value=saved.get("protocol_specifications", ""),
+            placeholder="e.g.,\n- REST API: OpenAPI 3.0 specification\n- WebSocket: JSON message format with event types\n- gRPC: Protocol Buffer v3 definitions",
+            height=100,
+        )
+        data_format_schemas = st.text_area(
+            "Data Format Schemas",
+            value=saved.get("data_format_schemas", ""),
+            placeholder="e.g.,\n- JSON Schema for API request/response validation\n- XML Schema for legacy system integration\n- Avro schemas for event streaming",
+            height=100,
+        )
+    else:
+        protocol_specifications = ""
+        data_format_schemas = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="ext_prev", use_container_width=True):
-            save_step_data("external_interfaces", {
+            save_data = {
                 "user_interfaces": user_interfaces,
                 "software_interfaces": software_interfaces,
                 "hardware_interfaces": hardware_interfaces,
                 "communication_interfaces": communication_interfaces,
-            })
+            }
+            if mode == "professional":
+                save_data["protocol_specifications"] = protocol_specifications
+                save_data["data_format_schemas"] = data_format_schemas
+            save_step_data("external_interfaces", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="ext_next", use_container_width=True):
-            save_step_data("external_interfaces", {
+            save_data = {
                 "user_interfaces": user_interfaces,
                 "software_interfaces": software_interfaces,
                 "hardware_interfaces": hardware_interfaces,
                 "communication_interfaces": communication_interfaces,
-            })
+            }
+            if mode == "professional":
+                save_data["protocol_specifications"] = protocol_specifications
+                save_data["data_format_schemas"] = data_format_schemas
+            save_step_data("external_interfaces", save_data)
             next_step()
             st.rerun()
 
 
 def step_data_requirements():
     """Step 6: Define data requirements."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("6. Data Requirements")
     st.info(
         "**What we need:** Define the data your system will manage - entities, "
@@ -540,31 +670,60 @@ Entity: Product
         height=80,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        data_dictionary = st.text_area(
+            "Data Dictionary",
+            value=saved.get("data_dictionary", ""),
+            placeholder="e.g.,\n- user_id: Unique identifier for a user (UUID v4)\n- sku: Stock Keeping Unit - unique product identifier\n- status: Order status enum (pending, processing, shipped, delivered, cancelled)",
+            height=100,
+        )
+        data_security_classification = st.text_area(
+            "Data Security Classification",
+            value=saved.get("data_security_classification", ""),
+            placeholder="e.g.,\n- Public: Product catalog, pricing\n- Internal: Order history, inventory levels\n- Confidential: User PII, payment information\n- Restricted: Password hashes, API keys, encryption keys",
+            height=100,
+        )
+    else:
+        data_dictionary = ""
+        data_security_classification = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="data_prev", use_container_width=True):
-            save_step_data("data_requirements", {
+            save_data = {
                 "data_entities": data_entities,
                 "data_relationships": data_relationships,
                 "data_storage": data_storage,
                 "data_migration": data_migration,
-            })
+            }
+            if mode == "professional":
+                save_data["data_dictionary"] = data_dictionary
+                save_data["data_security_classification"] = data_security_classification
+            save_step_data("data_requirements", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="data_next", use_container_width=True):
-            save_step_data("data_requirements", {
+            save_data = {
                 "data_entities": data_entities,
                 "data_relationships": data_relationships,
                 "data_storage": data_storage,
                 "data_migration": data_migration,
-            })
+            }
+            if mode == "professional":
+                save_data["data_dictionary"] = data_dictionary
+                save_data["data_security_classification"] = data_security_classification
+            save_step_data("data_requirements", save_data)
             next_step()
             st.rerun()
 
 
 def step_use_cases():
     """Step 7: Define use cases."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("7. Use Cases")
     st.info(
         "**What we need:** Detailed use case scenarios that describe how users "
@@ -667,11 +826,35 @@ def step_use_cases():
                 placeholder="e.g., User is authenticated and redirected to dashboard",
                 key=f"uc_post_{i}",
             )
-            use_cases.append({
+
+            # Professional: extra fields per use case
+            if mode == "professional":
+                business_rules = st.text_area(
+                    "Business Rules",
+                    value=existing_item.get("business_rules", ""),
+                    placeholder="e.g.,\n- Users must verify email before accessing premium features\n- Maximum 5 failed login attempts before lockout\n- Session timeout after 30 minutes of inactivity",
+                    height=80,
+                    key=f"uc_business_{i}",
+                )
+                priority = st.selectbox(
+                    "Priority",
+                    options=["High", "Medium", "Low"],
+                    index=["High", "Medium", "Low"].index(existing_item.get("priority", "Medium")),
+                    key=f"uc_priority_{i}",
+                )
+            else:
+                business_rules = ""
+                priority = ""
+
+            uc_data = {
                 "title": title, "actor": actor, "precondition": precondition,
                 "main_flow": main_flow, "alt_flow": alt_flow,
                 "exception_flow": exception_flow, "postcondition": postcondition,
-            })
+            }
+            if mode == "professional":
+                uc_data["business_rules"] = business_rules
+                uc_data["priority"] = priority
+            use_cases.append(uc_data)
 
     col1, col2 = st.columns([1, 1])
     with col1:
@@ -692,6 +875,8 @@ def step_use_cases():
 
 def step_constraints():
     """Step 8: Define constraints and assumptions."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("8. Constraints & Assumptions")
     st.info(
         "**What we need:** Limitations, constraints, and assumptions that affect the project. "
@@ -736,41 +921,75 @@ def step_constraints():
         height=120,
     )
 
-    dependencies = st.text_area(
-        "Dependencies",
-        value=saved.get("dependencies", ""),
-        placeholder="e.g.,\n- Stripe API for payment processing\n- SendGrid for email delivery\n- AWS S3 for file storage\n- Google OAuth for social login",
-        height=100,
-    )
+    # Essential: hide dependencies and risks
+    if mode != "essential":
+        dependencies = st.text_area(
+            "Dependencies",
+            value=saved.get("dependencies", ""),
+            placeholder="e.g.,\n- Stripe API for payment processing\n- SendGrid for email delivery\n- AWS S3 for file storage\n- Google OAuth for social login",
+            height=100,
+        )
 
-    risks = st.text_area(
-        "Known Risks",
-        value=saved.get("risks", ""),
-        placeholder="e.g.,\n- Third-party API rate limits may affect peak usage\n- Data migration from legacy system may encounter format issues\n- Browser compatibility issues with older versions",
-        height=100,
-    )
+        risks = st.text_area(
+            "Known Risks",
+            value=saved.get("risks", ""),
+            placeholder="e.g.,\n- Third-party API rate limits may affect peak usage\n- Data migration from legacy system may encounter format issues\n- Browser compatibility issues with older versions",
+            height=100,
+        )
+    else:
+        dependencies = ""
+        risks = ""
+
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### \U0001f52c Professional Details")
+        risk_mitigation = st.text_area(
+            "Risk Mitigation Strategies",
+            value=saved.get("risk_mitigation", ""),
+            placeholder="e.g.,\n- API rate limits: Implement request queuing and caching\n- Data migration issues: Run parallel systems for 2 weeks\n- Browser compatibility: Automated cross-browser testing with BrowserStack",
+            height=100,
+        )
+        contingency_plans = st.text_area(
+            "Contingency Plans",
+            value=saved.get("contingency_plans", ""),
+            placeholder="e.g.,\n- If Stripe is unavailable: Fall back to PayPal integration\n- If timeline slips: Reduce scope to core features only\n- If team member leaves: Cross-training documentation maintained",
+            height=100,
+        )
+    else:
+        risk_mitigation = ""
+        contingency_plans = ""
 
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="const_prev", use_container_width=True):
-            save_step_data("constraints", {
+            save_data = {
                 "constraints": constraints, "assumptions": assumptions,
                 "dependencies": dependencies, "risks": risks,
-            })
+            }
+            if mode == "professional":
+                save_data["risk_mitigation"] = risk_mitigation
+                save_data["contingency_plans"] = contingency_plans
+            save_step_data("constraints", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192  Review", key="const_next", use_container_width=True):
-            save_step_data("constraints", {
+            save_data = {
                 "constraints": constraints, "assumptions": assumptions,
                 "dependencies": dependencies, "risks": risks,
-            })
+            }
+            if mode == "professional":
+                save_data["risk_mitigation"] = risk_mitigation
+                save_data["contingency_plans"] = contingency_plans
+            save_step_data("constraints", save_data)
             next_step()
             st.rerun()
 
 
 def step_review():
     """Step 9: Review all entered data before generation."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("9. Review & Generate")
     st.success("You've completed all interview steps! Review your answers below.")
 
@@ -778,76 +997,119 @@ def step_review():
 
     # Project Overview
     overview = data.get("project_overview", {})
-    with st.expander("1. Project Overview", expanded=True):
-        st.markdown(f"**Project Name:** {overview.get('project_name', 'N/A')}")
-        st.markdown(f"**Description:** {overview.get('project_description', 'N/A')}")
-        st.markdown(f"**Purpose:** {overview.get('project_purpose', 'N/A')}")
-        st.markdown(f"**Scope:** {overview.get('project_scope', 'N/A')}")
-        if overview.get("tech_stack"):
-            st.markdown(f"**Tech Stack:** {overview.get('tech_stack')}")
+    if overview:
+        with st.expander("1. Project Overview", expanded=True):
+            st.markdown(f"**Project Name:** {overview.get('project_name', 'N/A')}")
+            st.markdown(f"**Description:** {overview.get('project_description', 'N/A')}")
+            if overview.get("project_purpose"):
+                st.markdown(f"**Purpose:** {overview.get('project_purpose')}")
+            if overview.get("project_scope"):
+                st.markdown(f"**Scope:** {overview.get('project_scope')}")
+            if overview.get("tech_stack"):
+                st.markdown(f"**Tech Stack:** {overview.get('tech_stack')}")
+            if overview.get("references"):
+                st.markdown(f"**References & Standards:** {overview.get('references')}")
+            if overview.get("doc_conventions"):
+                st.markdown(f"**Document Conventions:** {overview.get('doc_conventions')}")
 
     # Stakeholders
     stake = data.get("stakeholders", {})
-    with st.expander("2. Stakeholders & Users"):
-        for ut in stake.get("user_types", []):
-            if ut.get("name"):
-                st.markdown(f"- **{ut['name']}** ({ut.get('tech_level', '')}) - {ut.get('description', '')}")
-        if stake.get("stakeholders"):
-            st.markdown(f"\n**Key Stakeholders:**\n{stake['stakeholders']}")
+    if stake:
+        with st.expander("2. Stakeholders & Users"):
+            for ut in stake.get("user_types", []):
+                if ut.get("name"):
+                    st.markdown(f"- **{ut['name']}** ({ut.get('tech_level', '')}) - {ut.get('description', '')}")
+            if stake.get("stakeholders"):
+                st.markdown(f"\n**Key Stakeholders:**\n{stake['stakeholders']}")
+            if stake.get("raci_matrix"):
+                st.markdown(f"\n**RACI Matrix:**\n{stake['raci_matrix']}")
 
     # Functional Requirements
     func = data.get("functional_requirements", {})
-    with st.expander("3. Functional Requirements"):
-        for cat in func.get("categories", []):
-            if cat.get("name"):
-                st.markdown(f"**{cat['name']}:**")
-                st.markdown(cat.get("requirements", ""))
+    if func:
+        with st.expander("3. Functional Requirements"):
+            for cat in func.get("categories", []):
+                if cat.get("name"):
+                    st.markdown(f"**{cat['name']}:**")
+                    st.markdown(cat.get("requirements", ""))
+                    if cat.get("acceptance_criteria"):
+                        st.markdown(f"*Acceptance Criteria:* {cat['acceptance_criteria']}")
 
     # Non-Functional Requirements
     nfr = data.get("nonfunctional_requirements", {})
-    with st.expander("4. Non-Functional Requirements"):
-        for key, label in [("performance", "Performance"), ("security", "Security"),
-                           ("availability", "Availability"), ("scalability", "Scalability"),
-                           ("usability", "Usability"), ("compatibility", "Compatibility")]:
-            val = nfr.get(key, "")
-            if val:
-                st.markdown(f"**{label}:**\n{val}")
+    if nfr:
+        with st.expander("4. Non-Functional Requirements"):
+            for key, label in [("performance", "Performance"), ("security", "Security"),
+                               ("availability", "Availability"), ("scalability", "Scalability"),
+                               ("usability", "Usability"), ("compatibility", "Compatibility")]:
+                val = nfr.get(key, "")
+                if val:
+                    st.markdown(f"**{label}:**\n{val}")
+            if nfr.get("sla_definitions"):
+                st.markdown(f"**SLA Definitions:**\n{nfr['sla_definitions']}")
+            if nfr.get("compliance_regulatory"):
+                st.markdown(f"**Compliance & Regulatory:**\n{nfr['compliance_regulatory']}")
 
     # External Interfaces
     ext = data.get("external_interfaces", {})
-    with st.expander("5. External Interfaces"):
-        for key, label in [("user_interfaces", "User Interfaces"),
-                           ("software_interfaces", "Software Interfaces"),
-                           ("hardware_interfaces", "Hardware Interfaces"),
-                           ("communication_interfaces", "Communication Interfaces")]:
-            val = ext.get(key, "")
-            if val:
-                st.markdown(f"**{label}:**\n{val}")
+    if ext:
+        with st.expander("5. External Interfaces"):
+            for key, label in [("user_interfaces", "User Interfaces"),
+                               ("software_interfaces", "Software Interfaces"),
+                               ("hardware_interfaces", "Hardware Interfaces"),
+                               ("communication_interfaces", "Communication Interfaces")]:
+                val = ext.get(key, "")
+                if val:
+                    st.markdown(f"**{label}:**\n{val}")
+            if ext.get("protocol_specifications"):
+                st.markdown(f"**Protocol Specifications:**\n{ext['protocol_specifications']}")
+            if ext.get("data_format_schemas"):
+                st.markdown(f"**Data Format Schemas:**\n{ext['data_format_schemas']}")
 
     # Data Requirements
     dreq = data.get("data_requirements", {})
-    with st.expander("6. Data Requirements"):
-        if dreq.get("data_entities"):
-            st.markdown(f"**Entities:**\n{dreq['data_entities']}")
-        if dreq.get("data_relationships"):
-            st.markdown(f"**Relationships:**\n{dreq['data_relationships']}")
+    if dreq:
+        with st.expander("6. Data Requirements"):
+            if dreq.get("data_entities"):
+                st.markdown(f"**Entities:**\n{dreq['data_entities']}")
+            if dreq.get("data_relationships"):
+                st.markdown(f"**Relationships:**\n{dreq['data_relationships']}")
+            if dreq.get("data_dictionary"):
+                st.markdown(f"**Data Dictionary:**\n{dreq['data_dictionary']}")
+            if dreq.get("data_security_classification"):
+                st.markdown(f"**Data Security Classification:**\n{dreq['data_security_classification']}")
 
     # Use Cases
     uc = data.get("use_cases", {})
-    with st.expander("7. Use Cases"):
-        for case in uc.get("use_cases", []):
-            if case.get("title"):
-                st.markdown(f"**{case['title']}** (Actor: {case.get('actor', 'N/A')})")
+    if uc:
+        with st.expander("7. Use Cases"):
+            for case in uc.get("use_cases", []):
+                if case.get("title"):
+                    priority_str = f" [Priority: {case['priority']}]" if case.get("priority") else ""
+                    st.markdown(f"**{case['title']}** (Actor: {case.get('actor', 'N/A')}){priority_str}")
+                    if case.get("business_rules"):
+                        st.markdown(f"*Business Rules:* {case['business_rules']}")
 
     # Constraints
     const = data.get("constraints", {})
-    with st.expander("8. Constraints & Assumptions"):
-        if const.get("constraints"):
-            st.markdown(f"**Constraints:**\n{const['constraints']}")
-        if const.get("assumptions"):
-            st.markdown(f"**Assumptions:**\n{const['assumptions']}")
+    if const:
+        with st.expander("8. Constraints & Assumptions"):
+            if const.get("constraints"):
+                st.markdown(f"**Constraints:**\n{const['constraints']}")
+            if const.get("assumptions"):
+                st.markdown(f"**Assumptions:**\n{const['assumptions']}")
+            if const.get("dependencies"):
+                st.markdown(f"**Dependencies:**\n{const['dependencies']}")
+            if const.get("risks"):
+                st.markdown(f"**Known Risks:**\n{const['risks']}")
+            if const.get("risk_mitigation"):
+                st.markdown(f"**Risk Mitigation Strategies:**\n{const['risk_mitigation']}")
+            if const.get("contingency_plans"):
+                st.markdown(f"**Contingency Plans:**\n{const['contingency_plans']}")
 
     st.divider()
+
+    active = _get_active_steps()
 
     col1, col2, col3 = st.columns([1, 1, 1])
     with col1:
@@ -855,10 +1117,12 @@ def step_review():
             prev_step()
             st.rerun()
     with col2:
+        # Exclude review step from jump-to options
+        jump_steps = [s for s in active if s["fn"] != step_review]
         edit_step = st.selectbox(
             "Jump to step:",
-            options=list(range(len(SRS_STEPS) - 1)),
-            format_func=lambda x: SRS_STEPS[x],
+            options=list(range(len(jump_steps))),
+            format_func=lambda x: jump_steps[x]["label"],
             key="review_jump",
         )
         if st.button("Go to Step", key="review_goto", use_container_width=True):
@@ -871,28 +1135,60 @@ def step_review():
             st.rerun()
 
 
-# Step dispatcher
-SRS_STEP_FUNCTIONS = [
-    step_project_overview,
-    step_stakeholders,
-    step_functional_requirements,
-    step_nonfunctional_requirements,
-    step_external_interfaces,
-    step_data_requirements,
-    step_use_cases,
-    step_constraints,
-    step_review,
+# ---------------------------------------------------------------------------
+# Mode-aware step definitions (must be defined AFTER all step functions)
+# ---------------------------------------------------------------------------
+
+_STEP_DEFS = [
+    {"label": "Project Overview", "fn": step_project_overview, "modes": {"essential", "standard", "professional"}},
+    {"label": "Stakeholders & Users", "fn": step_stakeholders, "modes": {"standard", "professional"}},
+    {"label": "Functional Requirements", "fn": step_functional_requirements, "modes": {"essential", "standard", "professional"}},
+    {"label": "Non-Functional Requirements", "fn": step_nonfunctional_requirements, "modes": {"standard", "professional"}},
+    {"label": "External Interfaces", "fn": step_external_interfaces, "modes": {"standard", "professional"}},
+    {"label": "Data Requirements", "fn": step_data_requirements, "modes": {"standard", "professional"}},
+    {"label": "Use Cases", "fn": step_use_cases, "modes": {"standard", "professional"}},
+    {"label": "Constraints & Assumptions", "fn": step_constraints, "modes": {"essential", "standard", "professional"}},
+    {"label": "Review & Generate", "fn": step_review, "modes": {"essential", "standard", "professional"}},
 ]
+
+
+def _get_active_steps():
+    """Return only the step definitions that apply to the current detail mode."""
+    mode = st.session_state.get("detail_mode", "standard")
+    return [s for s in _STEP_DEFS if mode in s["modes"]]
+
+
+def get_step_labels():
+    """Return the labels of the currently active steps."""
+    return [s["label"] for s in _get_active_steps()]
+
+
+def render_progress():
+    """Render interview progress bar and step indicators."""
+    active = _get_active_steps()
+    current = st.session_state.current_step
+    total = len(active)
+    st.progress(current / (total - 1) if total > 1 else 0)
+
+    cols = st.columns(total)
+    for i, (col, step_def) in enumerate(zip(cols, active)):
+        with col:
+            if i < current:
+                st.markdown(f"<div style='text-align:center;font-size:11px;color:#4CAF50;'>&#10003;</div>", unsafe_allow_html=True)
+            elif i == current:
+                st.markdown(f"<div style='text-align:center;font-size:11px;color:#1976D2;font-weight:bold;'>&#9679;</div>", unsafe_allow_html=True)
+            else:
+                st.markdown(f"<div style='text-align:center;font-size:11px;color:#ccc;'>&#9675;</div>", unsafe_allow_html=True)
 
 
 def render_srs_interview():
     """Main entry point for SRS interview."""
     render_progress()
     st.divider()
-
+    active = _get_active_steps()
     current = st.session_state.current_step
-    if current < len(SRS_STEP_FUNCTIONS):
-        SRS_STEP_FUNCTIONS[current]()
+    if current < len(active):
+        active[current]["fn"]()
     else:
         st.session_state.interview_complete = True
         st.rerun()

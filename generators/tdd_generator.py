@@ -15,6 +15,26 @@ def generate_tdd(data: dict) -> str:
     now = datetime.now().strftime("%Y-%m-%d")
     project_name = ts.get("project_name", "Project")
 
+    # Build dynamic TOC (numbers match body section headers)
+    toc_entries = [("1", "Test Strategy Overview")]
+    if ut and any(ut.values()):
+        toc_entries.append(("2", "Unit Test Plan"))
+    if it and any(it.values()):
+        toc_entries.append(("3", "Integration Test Plan"))
+    if e2e and any(e2e.values()):
+        toc_entries.append(("4", "E2E / System Test Plan"))
+    toc_entries.append(("5", "Test Cases"))
+    if td and any(td.values()):
+        toc_entries.append(("6", "Test Data & Environment"))
+    toc_entries.append(("7", "Acceptance Criteria"))
+    toc_entries.append(("8", "Test Execution Plan"))
+    toc_entries.append(("9", "Appendix"))
+
+    toc_md = "\n".join(
+        f"- [{num}. {title}](#{num}-{title.lower().replace(' ', '-').replace('&', '')})"
+        for num, title in toc_entries
+    )
+
     doc = f"""# Test Design Document (TDD)
 ## {project_name}
 
@@ -29,15 +49,7 @@ def generate_tdd(data: dict) -> str:
 
 ## Table of Contents
 
-1. [Test Strategy Overview](#1-test-strategy-overview)
-2. [Unit Test Plan](#2-unit-test-plan)
-3. [Integration Test Plan](#3-integration-test-plan)
-4. [E2E / System Test Plan](#4-e2e--system-test-plan)
-5. [Test Cases](#5-test-cases)
-6. [Test Data & Environment](#6-test-data--environment)
-7. [Acceptance Criteria](#7-acceptance-criteria)
-8. [Test Execution Plan](#8-test-execution-plan)
-9. [Appendix](#9-appendix)
+{toc_md}
 
 ---
 
@@ -76,45 +88,46 @@ graph TB
     if ts.get("test_scope"):
         doc += f"### 1.5 Test Scope\n\n{ts['test_scope']}\n\n"
 
-    # Unit Test Plan
-    doc += """---
+    # Unit Test Plan (only if data exists)
+    if ut and any(ut.values()):
+        doc += """---
 
 ## 2. Unit Test Plan
 
 """
-    if ut.get("modules_to_test"):
-        doc += f"### 2.1 Modules Under Test\n\n{ut['modules_to_test']}\n\n"
+        if ut.get("modules_to_test"):
+            doc += f"### 2.1 Modules Under Test\n\n{ut['modules_to_test']}\n\n"
 
-    if ut.get("mocking_strategy"):
-        doc += f"### 2.2 Mocking Strategy\n\n{ut['mocking_strategy']}\n\n"
+        if ut.get("mocking_strategy"):
+            doc += f"### 2.2 Mocking Strategy\n\n{ut['mocking_strategy']}\n\n"
 
-    if ut.get("test_organization"):
-        doc += f"### 2.3 Test Organization\n\n```\n{ut['test_organization']}\n```\n\n"
+        if ut.get("test_organization"):
+            doc += f"### 2.3 Test Organization\n\n```\n{ut['test_organization']}\n```\n\n"
 
-    if ut.get("edge_cases"):
-        doc += f"### 2.4 Edge Cases to Cover\n\n{ut['edge_cases']}\n\n"
+        if ut.get("edge_cases"):
+            doc += f"### 2.4 Edge Cases to Cover\n\n{ut['edge_cases']}\n\n"
 
-    # Integration Test Plan
-    doc += """---
+    # Integration Test Plan (only if data exists)
+    if it and any(it.values()):
+        doc += """---
 
 ## 3. Integration Test Plan
 
 """
-    if it.get("api_tests"):
-        doc += f"### 3.1 API Integration Tests\n\n{it['api_tests']}\n\n"
+        if it.get("api_tests"):
+            doc += f"### 3.1 API Integration Tests\n\n{it['api_tests']}\n\n"
 
-    if it.get("db_tests"):
-        doc += f"### 3.2 Database Integration Tests\n\n{it['db_tests']}\n\n"
+        if it.get("db_tests"):
+            doc += f"### 3.2 Database Integration Tests\n\n{it['db_tests']}\n\n"
 
-    if it.get("external_tests"):
-        doc += f"### 3.3 External Service Integration Tests\n\n{it['external_tests']}\n\n"
+        if it.get("external_tests"):
+            doc += f"### 3.3 External Service Integration Tests\n\n{it['external_tests']}\n\n"
 
-    if it.get("test_db_setup"):
-        doc += f"### 3.4 Test Database Setup\n\n{it['test_db_setup']}\n\n"
+        if it.get("test_db_setup"):
+            doc += f"### 3.4 Test Database Setup\n\n{it['test_db_setup']}\n\n"
 
-    # Integration test flow diagram
-    doc += "### 3.5 Integration Test Flow\n\n"
-    doc += """```mermaid
+        doc += "### 3.5 Integration Test Flow\n\n"
+        doc += """```mermaid
 graph LR
     subgraph Integration Test Pipeline
         SETUP["Setup<br/>Test DB + Services"] --> SEED["Seed<br/>Test Data"]
@@ -131,22 +144,23 @@ graph LR
 
 """
 
-    # E2E Test Plan
-    doc += """---
+    # E2E Test Plan (only if data exists)
+    if e2e and any(e2e.values()):
+        doc += """---
 
 ## 4. E2E / System Test Plan
 
 """
-    doc += f"### 4.1 E2E Testing Tool: {e2e.get('e2e_tool', 'N/A')}\n\n"
+        doc += f"### 4.1 E2E Testing Tool: {e2e.get('e2e_tool', 'N/A')}\n\n"
 
-    if e2e.get("critical_flows"):
-        doc += f"### 4.2 Critical User Flows\n\n{e2e['critical_flows']}\n\n"
+        if e2e.get("critical_flows"):
+            doc += f"### 4.2 Critical User Flows\n\n{e2e['critical_flows']}\n\n"
 
-    if e2e.get("performance_tests"):
-        doc += f"### 4.3 Performance / Load Tests\n\n{e2e['performance_tests']}\n\n"
+        if e2e.get("performance_tests"):
+            doc += f"### 4.3 Performance / Load Tests\n\n{e2e['performance_tests']}\n\n"
 
-    if e2e.get("security_tests"):
-        doc += f"### 4.4 Security Tests\n\n{e2e['security_tests']}\n\n"
+        if e2e.get("security_tests"):
+            doc += f"### 4.4 Security Tests\n\n{e2e['security_tests']}\n\n"
 
     # Test Cases
     doc += """---
@@ -203,21 +217,21 @@ graph LR
                 if case.get("expected"):
                     doc += f"**Expected Result:**\n\n```\n{case['expected']}\n```\n\n"
 
-    # Test Data & Environment
-    doc += """---
+    # Test Data & Environment (only if data exists)
+    if td and any(td.values()):
+        doc += """---
 
 ## 6. Test Data & Environment
 
 """
-    if td.get("test_data_strategy"):
-        doc += f"### 6.1 Test Data Strategy\n\n{td['test_data_strategy']}\n\n"
+        if td.get("test_data_strategy"):
+            doc += f"### 6.1 Test Data Strategy\n\n{td['test_data_strategy']}\n\n"
 
-    if td.get("test_environment"):
-        doc += f"### 6.2 Test Environment\n\n{td['test_environment']}\n\n"
+        if td.get("test_environment"):
+            doc += f"### 6.2 Test Environment\n\n{td['test_environment']}\n\n"
 
-        # Environment diagram
-        doc += "### 6.3 Test Environment Diagram\n\n"
-        doc += """```mermaid
+            doc += "### 6.3 Test Environment Diagram\n\n"
+            doc += """```mermaid
 graph LR
     subgraph Test Environment
         DEV["Developer<br/>Machine"]
@@ -243,8 +257,8 @@ graph LR
 
 """
 
-    if td.get("test_config"):
-        doc += f"### 6.4 Test Configuration\n\n{td['test_config']}\n\n"
+        if td.get("test_config"):
+            doc += f"### 6.4 Test Configuration\n\n{td['test_config']}\n\n"
 
     # Acceptance Criteria
     doc += """---

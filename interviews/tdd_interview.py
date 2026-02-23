@@ -2,42 +2,21 @@
 import streamlit as st
 from utils.state import save_step_data, get_step_data, next_step, prev_step
 
-TDD_STEPS = [
-    "Test Strategy Overview",
-    "Unit Test Plan",
-    "Integration Test Plan",
-    "E2E / System Test Plan",
-    "Test Cases",
-    "Test Data & Environment",
-    "Acceptance Criteria",
-    "Review & Generate",
-]
-
-
-def render_progress():
-    """Render interview progress bar."""
-    current = st.session_state.current_step
-    total = len(TDD_STEPS)
-    st.progress(current / (total - 1) if total > 1 else 0)
-
-    cols = st.columns(total)
-    for i, (col, step_name) in enumerate(zip(cols, TDD_STEPS)):
-        with col:
-            if i < current:
-                st.markdown(f"<div style='text-align:center;font-size:11px;color:#4CAF50;'>&#10003;</div>", unsafe_allow_html=True)
-            elif i == current:
-                st.markdown(f"<div style='text-align:center;font-size:11px;color:#1976D2;font-weight:bold;'>&#9679;</div>", unsafe_allow_html=True)
-            else:
-                st.markdown(f"<div style='text-align:center;font-size:11px;color:#ccc;'>&#9675;</div>", unsafe_allow_html=True)
-
 
 def step_test_strategy():
     """Step 1: Test strategy overview."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("1. Test Strategy Overview")
-    st.info(
-        "**What we need:** The overall testing approach, tools, frameworks, "
-        "and coverage goals for the project."
-    )
+    if mode == "essential":
+        st.info(
+            "**What we need:** The overall testing approach and tools for the project."
+        )
+    else:
+        st.info(
+            "**What we need:** The overall testing approach, tools, frameworks, "
+            "and coverage goals for the project."
+        )
 
     with st.expander("Examples & Guidance", expanded=False):
         st.markdown("""
@@ -92,19 +71,45 @@ def step_test_strategy():
         height=120,
     )
 
-    coverage_goals = st.text_area(
-        "Coverage Goals",
-        value=saved.get("coverage_goals", ""),
-        placeholder="e.g.,\n- Unit test coverage: >= 80% line coverage\n- Integration test: All API endpoints\n- E2E test: All critical user journeys\n- Branch coverage: >= 70%\n- All edge cases for business logic covered",
-        height=100,
-    )
+    # Essential: hide coverage_goals and test_scope
+    if mode != "essential":
+        coverage_goals = st.text_area(
+            "Coverage Goals",
+            value=saved.get("coverage_goals", ""),
+            placeholder="e.g.,\n- Unit test coverage: >= 80% line coverage\n- Integration test: All API endpoints\n- E2E test: All critical user journeys\n- Branch coverage: >= 70%\n- All edge cases for business logic covered",
+            height=100,
+        )
+    else:
+        coverage_goals = ""
 
-    test_scope = st.text_area(
-        "Test Scope (What to Test / What NOT to Test)",
-        value=saved.get("test_scope", ""),
-        placeholder="e.g.,\nIn Scope:\n- All business logic functions\n- API endpoints (request/response validation)\n- Database CRUD operations\n- Authentication/Authorization flows\n- Error handling paths\n\nOut of Scope:\n- Third-party library internals\n- CSS/UI styling details\n- Infrastructure/DevOps scripts",
-        height=130,
-    )
+    if mode != "essential":
+        test_scope = st.text_area(
+            "Test Scope (What to Test / What NOT to Test)",
+            value=saved.get("test_scope", ""),
+            placeholder="e.g.,\nIn Scope:\n- All business logic functions\n- API endpoints (request/response validation)\n- Database CRUD operations\n- Authentication/Authorization flows\n- Error handling paths\n\nOut of Scope:\n- Third-party library internals\n- CSS/UI styling details\n- Infrastructure/DevOps scripts",
+            height=130,
+        )
+    else:
+        test_scope = ""
+
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### 🔬 Professional Details")
+        risk_prioritization = st.text_area(
+            "Risk-Based Test Prioritization",
+            value=saved.get("risk_prioritization", ""),
+            placeholder="e.g.,\n- Critical risk: Payment processing -> highest test priority\n- High risk: Authentication/Authorization -> extensive testing\n- Medium risk: Search functionality -> standard coverage\n- Low risk: UI cosmetics -> minimal testing",
+            height=100,
+        )
+        compliance_testing = st.text_area(
+            "Regulatory/Compliance Testing Requirements",
+            value=saved.get("compliance_testing", ""),
+            placeholder="e.g.,\n- GDPR: Data privacy and consent verification tests\n- PCI DSS: Payment card data handling tests\n- SOC 2: Security control validation\n- HIPAA: Health data protection tests\n- Accessibility: WCAG 2.1 AA compliance tests",
+            height=100,
+        )
+    else:
+        risk_prioritization = ""
+        compliance_testing = ""
 
     col1, col2 = st.columns([1, 1])
     with col2:
@@ -112,19 +117,25 @@ def step_test_strategy():
             if not project_name or not test_approach or not test_frameworks:
                 st.error("Please fill in all required fields.")
             else:
-                save_step_data("test_strategy", {
+                save_data = {
                     "project_name": project_name,
                     "test_approach": test_approach,
                     "test_frameworks": test_frameworks,
                     "coverage_goals": coverage_goals,
                     "test_scope": test_scope,
-                })
+                }
+                if mode == "professional":
+                    save_data["risk_prioritization"] = risk_prioritization
+                    save_data["compliance_testing"] = compliance_testing
+                save_step_data("test_strategy", save_data)
                 next_step()
                 st.rerun()
 
 
 def step_unit_test():
     """Step 2: Unit test plan."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("2. Unit Test Plan")
     st.info(
         "**What we need:** Define unit test strategy - what modules/classes "
@@ -201,27 +212,56 @@ class TestUserService:
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### 🔬 Professional Details")
+        mutation_testing = st.text_area(
+            "Mutation Testing Strategy",
+            value=saved.get("mutation_testing", ""),
+            placeholder="e.g.,\n- Tool: mutmut (Python) / Stryker (JavaScript)\n- Target: >= 70% mutation score for critical modules\n- Focus areas: Business logic, validators, calculations\n- Run frequency: Weekly in CI pipeline\n- Mutation operators: arithmetic, conditional, boundary",
+            height=100,
+        )
+        code_review_checklist = st.text_area(
+            "Code Review Checklist for Tests",
+            value=saved.get("code_review_checklist", ""),
+            placeholder="e.g.,\n- [ ] Tests follow AAA pattern (Arrange-Act-Assert)\n- [ ] Each test has a single assertion concern\n- [ ] Test names describe the scenario clearly\n- [ ] Edge cases and error paths are covered\n- [ ] No test interdependencies\n- [ ] Mocks are minimal and focused\n- [ ] Test data is realistic and meaningful",
+            height=100,
+        )
+    else:
+        mutation_testing = ""
+        code_review_checklist = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="ut_prev", use_container_width=True):
-            save_step_data("unit_test", {
+            save_data = {
                 "modules_to_test": modules_to_test, "mocking_strategy": mocking_strategy,
                 "test_organization": test_organization, "edge_cases": edge_cases,
-            })
+            }
+            if mode == "professional":
+                save_data["mutation_testing"] = mutation_testing
+                save_data["code_review_checklist"] = code_review_checklist
+            save_step_data("unit_test", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="ut_next", use_container_width=True):
-            save_step_data("unit_test", {
+            save_data = {
                 "modules_to_test": modules_to_test, "mocking_strategy": mocking_strategy,
                 "test_organization": test_organization, "edge_cases": edge_cases,
-            })
+            }
+            if mode == "professional":
+                save_data["mutation_testing"] = mutation_testing
+                save_data["code_review_checklist"] = code_review_checklist
+            save_step_data("unit_test", save_data)
             next_step()
             st.rerun()
 
 
 def step_integration_test():
     """Step 3: Integration test plan."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("3. Integration Test Plan")
     st.info(
         "**What we need:** Define integration tests that verify the interaction "
@@ -305,27 +345,56 @@ class TestUserAPI:
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### 🔬 Professional Details")
+        contract_testing = st.text_area(
+            "Contract Testing Strategy",
+            value=saved.get("contract_testing", ""),
+            placeholder="e.g.,\n- Tool: Pact / Spring Cloud Contract\n- Consumer-driven contracts for microservice APIs\n- Contract versioning and backward compatibility\n- Broker: Pact Broker for contract sharing\n- Run in CI: Provider verification on every build",
+            height=100,
+        )
+        chaos_engineering = st.text_area(
+            "Chaos Engineering Experiments",
+            value=saved.get("chaos_engineering", ""),
+            placeholder="e.g.,\n- Network latency injection (100-500ms added delay)\n- Service instance failure (kill random pods)\n- Database connection pool exhaustion\n- Disk space pressure simulation\n- Tool: Chaos Monkey, Litmus, Gremlin\n- Steady state: p99 < 1s, error rate < 0.1%",
+            height=100,
+        )
+    else:
+        contract_testing = ""
+        chaos_engineering = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="it_prev", use_container_width=True):
-            save_step_data("integration_test", {
+            save_data = {
                 "api_tests": api_tests, "db_tests": db_tests,
                 "external_tests": external_tests, "test_db_setup": test_db_setup,
-            })
+            }
+            if mode == "professional":
+                save_data["contract_testing"] = contract_testing
+                save_data["chaos_engineering"] = chaos_engineering
+            save_step_data("integration_test", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="it_next", use_container_width=True):
-            save_step_data("integration_test", {
+            save_data = {
                 "api_tests": api_tests, "db_tests": db_tests,
                 "external_tests": external_tests, "test_db_setup": test_db_setup,
-            })
+            }
+            if mode == "professional":
+                save_data["contract_testing"] = contract_testing
+                save_data["chaos_engineering"] = chaos_engineering
+            save_step_data("integration_test", save_data)
             next_step()
             st.rerun()
 
 
 def step_e2e_test():
     """Step 4: E2E / system test plan."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("4. E2E / System Test Plan")
     st.info(
         "**What we need:** End-to-end test scenarios that simulate real user "
@@ -400,32 +469,66 @@ class TestOrderFlow:
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### 🔬 Professional Details")
+        accessibility_testing = st.text_area(
+            "Accessibility Testing Plan",
+            value=saved.get("accessibility_testing", ""),
+            placeholder="e.g.,\n- Standard: WCAG 2.1 AA compliance\n- Tool: axe-core, Lighthouse, WAVE\n- Screen reader testing: NVDA, VoiceOver\n- Keyboard navigation: All flows navigable without mouse\n- Color contrast: Minimum 4.5:1 ratio\n- Focus management: Visible focus indicators",
+            height=100,
+        )
+        cross_browser_matrix = st.text_area(
+            "Cross-Browser/Device Matrix",
+            value=saved.get("cross_browser_matrix", ""),
+            placeholder="e.g.,\n- Chrome (latest 2 versions): Desktop, Android\n- Firefox (latest 2 versions): Desktop\n- Safari (latest 2 versions): macOS, iOS\n- Edge (latest version): Desktop\n- Mobile viewports: 375px, 768px, 1024px, 1440px\n- Tool: BrowserStack, Playwright multi-browser",
+            height=100,
+        )
+    else:
+        accessibility_testing = ""
+        cross_browser_matrix = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="e2e_prev", use_container_width=True):
-            save_step_data("e2e_test", {
+            save_data = {
                 "critical_flows": critical_flows, "e2e_tool": e2e_tool,
                 "performance_tests": performance_tests, "security_tests": security_tests,
-            })
+            }
+            if mode == "professional":
+                save_data["accessibility_testing"] = accessibility_testing
+                save_data["cross_browser_matrix"] = cross_browser_matrix
+            save_step_data("e2e_test", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="e2e_next", use_container_width=True):
-            save_step_data("e2e_test", {
+            save_data = {
                 "critical_flows": critical_flows, "e2e_tool": e2e_tool,
                 "performance_tests": performance_tests, "security_tests": security_tests,
-            })
+            }
+            if mode == "professional":
+                save_data["accessibility_testing"] = accessibility_testing
+                save_data["cross_browser_matrix"] = cross_browser_matrix
+            save_step_data("e2e_test", save_data)
             next_step()
             st.rerun()
 
 
 def step_test_cases():
     """Step 5: Define specific test cases."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("5. Test Cases")
-    st.info(
-        "**What we need:** Specific, detailed test cases with clear inputs, "
-        "expected outputs, and pass/fail criteria."
-    )
+    if mode == "essential":
+        st.info(
+            "**What we need:** Key test cases with inputs and expected outputs."
+        )
+    else:
+        st.info(
+            "**What we need:** Specific, detailed test cases with clear inputs, "
+            "expected outputs, and pass/fail criteria."
+        )
 
     with st.expander("Examples & Guidance", expanded=False):
         st.markdown("""
@@ -509,11 +612,34 @@ def step_test_cases():
                 ),
                 key=f"tc_pri_{i}",
             )
-            test_cases.append({
+
+            tc_data = {
                 "title": tc_title, "category": tc_category,
                 "precondition": tc_precondition, "input": tc_input,
                 "expected": tc_expected, "priority": tc_priority,
-            })
+            }
+
+            # Professional: extra fields per test case
+            if mode == "professional":
+                st.markdown("#### 🔬 Professional Details")
+                tc_traceability = st.text_input(
+                    "Traceability to Requirements",
+                    value=existing_item.get("traceability", ""),
+                    placeholder="e.g., REQ-001, REQ-003, US-042",
+                    key=f"tc_trace_{i}",
+                )
+                tc_automation_status = st.selectbox(
+                    "Automation Status",
+                    options=["To Automate", "Automated", "Manual Only"],
+                    index=["To Automate", "Automated", "Manual Only"].index(
+                        existing_item.get("automation_status", "To Automate")
+                    ),
+                    key=f"tc_auto_{i}",
+                )
+                tc_data["traceability"] = tc_traceability
+                tc_data["automation_status"] = tc_automation_status
+
+            test_cases.append(tc_data)
 
     col1, col2 = st.columns([1, 1])
     with col1:
@@ -534,6 +660,8 @@ def step_test_cases():
 
 def step_test_data():
     """Step 6: Test data and environment."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("6. Test Data & Environment")
     st.info(
         "**What we need:** Define test data requirements, test environment setup, "
@@ -594,34 +722,69 @@ class OrderFactory(factory.Factory):
         height=100,
     )
 
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### 🔬 Professional Details")
+        pii_gdpr_handling = st.text_area(
+            "PII/GDPR Data Handling",
+            value=saved.get("pii_gdpr_handling", ""),
+            placeholder="e.g.,\n- No real PII in test data (use synthetic data only)\n- Anonymization rules for production data snapshots\n- GDPR-compliant test data retention (auto-delete after 30 days)\n- Data masking for sensitive fields (SSN, credit cards)\n- Separate test data stores with restricted access",
+            height=100,
+        )
+        synthetic_data_generation = st.text_area(
+            "Synthetic Data Generation",
+            value=saved.get("synthetic_data_generation", ""),
+            placeholder="e.g.,\n- Tool: Faker, Factory Boy, Mimesis\n- Generate realistic user profiles (names, emails, addresses)\n- Financial data: Valid-format credit card numbers (test ranges)\n- Volume: 10K users, 100K orders for load testing\n- Seed-based generation for reproducibility",
+            height=100,
+        )
+    else:
+        pii_gdpr_handling = ""
+        synthetic_data_generation = ""
+
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="td_prev", use_container_width=True):
-            save_step_data("test_data", {
+            save_data = {
                 "test_data_strategy": test_data_strategy,
                 "test_environment": test_environment,
                 "test_config": test_config,
-            })
+            }
+            if mode == "professional":
+                save_data["pii_gdpr_handling"] = pii_gdpr_handling
+                save_data["synthetic_data_generation"] = synthetic_data_generation
+            save_step_data("test_data", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192", key="td_next", use_container_width=True):
-            save_step_data("test_data", {
+            save_data = {
                 "test_data_strategy": test_data_strategy,
                 "test_environment": test_environment,
                 "test_config": test_config,
-            })
+            }
+            if mode == "professional":
+                save_data["pii_gdpr_handling"] = pii_gdpr_handling
+                save_data["synthetic_data_generation"] = synthetic_data_generation
+            save_step_data("test_data", save_data)
             next_step()
             st.rerun()
 
 
 def step_acceptance_criteria():
     """Step 7: Define acceptance criteria."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("7. Acceptance Criteria")
-    st.info(
-        "**What we need:** Define what 'done' looks like - the criteria for "
-        "accepting the software as tested and ready."
-    )
+    if mode == "essential":
+        st.info(
+            "**What we need:** The acceptance scenarios and release criteria "
+            "for the project."
+        )
+    else:
+        st.info(
+            "**What we need:** Define what 'done' looks like - the criteria for "
+            "accepting the software as tested and ready."
+        )
 
     with st.expander("Examples & Guidance", expanded=False):
         st.markdown("""
@@ -673,81 +836,196 @@ Feature: User Login
         height=150,
     )
 
-    defect_management = st.text_area(
-        "Defect Management Process",
-        value=saved.get("defect_management", ""),
-        placeholder="e.g.,\n- Bug tracking: GitHub Issues with labels\n- Severity levels: Critical, High, Medium, Low\n- Critical: Fix within 24 hours (blocks release)\n- High: Fix within 1 sprint\n- Medium: Fix within 2 sprints\n- Low: Backlog\n- Bug report template: Steps to reproduce, expected vs actual, screenshots",
-        height=120,
-    )
+    # Essential: hide defect_management
+    if mode != "essential":
+        defect_management = st.text_area(
+            "Defect Management Process",
+            value=saved.get("defect_management", ""),
+            placeholder="e.g.,\n- Bug tracking: GitHub Issues with labels\n- Severity levels: Critical, High, Medium, Low\n- Critical: Fix within 24 hours (blocks release)\n- High: Fix within 1 sprint\n- Medium: Fix within 2 sprints\n- Low: Backlog\n- Bug report template: Steps to reproduce, expected vs actual, screenshots",
+            height=120,
+        )
+    else:
+        defect_management = ""
+
+    # Professional: extra fields
+    if mode == "professional":
+        st.markdown("#### 🔬 Professional Details")
+        uat_signoff = st.text_area(
+            "UAT Sign-off Process",
+            value=saved.get("uat_signoff", ""),
+            placeholder="e.g.,\n- UAT environment mirrors production\n- Test cycle: 2 weeks with dedicated UAT team\n- Sign-off required from: Product Owner, QA Lead, Tech Lead\n- UAT exit criteria: All critical scenarios pass, no blockers\n- Sign-off document template with approval signatures\n- Rollback plan if post-release issues found",
+            height=100,
+        )
+        stakeholder_approval = st.text_area(
+            "Stakeholder Approval Matrix",
+            value=saved.get("stakeholder_approval", ""),
+            placeholder="e.g.,\n- Product Owner: Feature completeness, business requirements\n- QA Lead: Test coverage, quality metrics\n- Tech Lead: Code quality, architecture compliance\n- Security Team: Security scan results, vulnerability assessment\n- DevOps: Deployment readiness, monitoring setup\n- Legal/Compliance: Regulatory requirements met",
+            height=100,
+        )
+    else:
+        uat_signoff = ""
+        stakeholder_approval = ""
 
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("\u2190  Previous", key="ac_prev", use_container_width=True):
-            save_step_data("acceptance_criteria", {
+            save_data = {
                 "acceptance_scenarios": acceptance_scenarios,
                 "release_criteria": release_criteria,
                 "defect_management": defect_management,
-            })
+            }
+            if mode == "professional":
+                save_data["uat_signoff"] = uat_signoff
+                save_data["stakeholder_approval"] = stakeholder_approval
+            save_step_data("acceptance_criteria", save_data)
             prev_step()
             st.rerun()
     with col2:
         if st.button("Next  \u2192  Review", key="ac_next", use_container_width=True):
-            save_step_data("acceptance_criteria", {
+            save_data = {
                 "acceptance_scenarios": acceptance_scenarios,
                 "release_criteria": release_criteria,
                 "defect_management": defect_management,
-            })
+            }
+            if mode == "professional":
+                save_data["uat_signoff"] = uat_signoff
+                save_data["stakeholder_approval"] = stakeholder_approval
+            save_step_data("acceptance_criteria", save_data)
             next_step()
             st.rerun()
 
 
 def step_review():
     """Step 8: Review all TDD data."""
+    mode = st.session_state.get("detail_mode", "standard")
+
     st.subheader("8. Review & Generate")
     st.success("You've completed all TDD interview steps! Review below.")
 
     data = st.session_state.interview_data
 
+    # 1. Test Strategy (always present)
     ts = data.get("test_strategy", {})
-    with st.expander("1. Test Strategy", expanded=True):
-        st.markdown(f"**Project:** {ts.get('project_name', 'N/A')}")
-        st.markdown(f"**Approach:** {', '.join(ts.get('test_approach', []))}")
-        if ts.get("test_frameworks"):
-            st.markdown(f"**Frameworks:**\n{ts['test_frameworks']}")
+    if ts:
+        with st.expander("1. Test Strategy", expanded=True):
+            st.markdown(f"**Project:** {ts.get('project_name', 'N/A')}")
+            st.markdown(f"**Approach:** {', '.join(ts.get('test_approach', []))}")
+            if ts.get("test_frameworks"):
+                st.markdown(f"**Frameworks:**\n{ts['test_frameworks']}")
+            if ts.get("coverage_goals"):
+                st.markdown(f"**Coverage Goals:**\n{ts['coverage_goals']}")
+            if ts.get("test_scope"):
+                st.markdown(f"**Test Scope:**\n{ts['test_scope']}")
+            if mode == "professional":
+                if ts.get("risk_prioritization"):
+                    st.markdown(f"**Risk-Based Test Prioritization:**\n{ts['risk_prioritization']}")
+                if ts.get("compliance_testing"):
+                    st.markdown(f"**Compliance Testing:**\n{ts['compliance_testing']}")
 
+    # 2. Unit Test Plan (standard/professional only)
     ut = data.get("unit_test", {})
-    with st.expander("2. Unit Test Plan"):
-        if ut.get("modules_to_test"):
-            st.markdown(ut["modules_to_test"])
+    if ut:
+        with st.expander("2. Unit Test Plan"):
+            if ut.get("modules_to_test"):
+                st.markdown(ut["modules_to_test"])
+            if ut.get("mocking_strategy"):
+                st.markdown(f"**Mocking Strategy:**\n{ut['mocking_strategy']}")
+            if ut.get("test_organization"):
+                st.markdown(f"**Test Organization:**\n{ut['test_organization']}")
+            if ut.get("edge_cases"):
+                st.markdown(f"**Edge Cases:**\n{ut['edge_cases']}")
+            if mode == "professional":
+                if ut.get("mutation_testing"):
+                    st.markdown(f"**Mutation Testing:**\n{ut['mutation_testing']}")
+                if ut.get("code_review_checklist"):
+                    st.markdown(f"**Code Review Checklist:**\n{ut['code_review_checklist']}")
 
+    # 3. Integration Test Plan (standard/professional only)
     it = data.get("integration_test", {})
-    with st.expander("3. Integration Test Plan"):
-        if it.get("api_tests"):
-            st.markdown(it["api_tests"])
+    if it:
+        with st.expander("3. Integration Test Plan"):
+            if it.get("api_tests"):
+                st.markdown(it["api_tests"])
+            if it.get("db_tests"):
+                st.markdown(f"**DB Tests:**\n{it['db_tests']}")
+            if it.get("external_tests"):
+                st.markdown(f"**External Tests:**\n{it['external_tests']}")
+            if it.get("test_db_setup"):
+                st.markdown(f"**DB Setup:**\n{it['test_db_setup']}")
+            if mode == "professional":
+                if it.get("contract_testing"):
+                    st.markdown(f"**Contract Testing:**\n{it['contract_testing']}")
+                if it.get("chaos_engineering"):
+                    st.markdown(f"**Chaos Engineering:**\n{it['chaos_engineering']}")
 
+    # 4. E2E Test Plan (standard/professional only)
     e2e = data.get("e2e_test", {})
-    with st.expander("4. E2E Test Plan"):
-        st.markdown(f"**Tool:** {e2e.get('e2e_tool', 'N/A')}")
-        if e2e.get("critical_flows"):
-            st.markdown(e2e["critical_flows"])
+    if e2e:
+        with st.expander("4. E2E Test Plan"):
+            st.markdown(f"**Tool:** {e2e.get('e2e_tool', 'N/A')}")
+            if e2e.get("critical_flows"):
+                st.markdown(e2e["critical_flows"])
+            if e2e.get("performance_tests"):
+                st.markdown(f"**Performance Tests:**\n{e2e['performance_tests']}")
+            if e2e.get("security_tests"):
+                st.markdown(f"**Security Tests:**\n{e2e['security_tests']}")
+            if mode == "professional":
+                if e2e.get("accessibility_testing"):
+                    st.markdown(f"**Accessibility Testing:**\n{e2e['accessibility_testing']}")
+                if e2e.get("cross_browser_matrix"):
+                    st.markdown(f"**Cross-Browser/Device Matrix:**\n{e2e['cross_browser_matrix']}")
 
+    # 5. Test Cases (always present)
     tc = data.get("test_cases", {})
-    with st.expander("5. Test Cases"):
-        for case in tc.get("test_cases", []):
-            if case.get("title"):
-                st.markdown(f"- [{case.get('priority', '')}] **{case['title']}** ({case.get('category', '')})")
+    if tc:
+        with st.expander("5. Test Cases"):
+            for case in tc.get("test_cases", []):
+                if case.get("title"):
+                    line = f"- [{case.get('priority', '')}] **{case['title']}** ({case.get('category', '')})"
+                    if mode == "professional":
+                        if case.get("traceability"):
+                            line += f" | Trace: {case['traceability']}"
+                        if case.get("automation_status"):
+                            line += f" | {case['automation_status']}"
+                    st.markdown(line)
 
+    # 6. Test Data & Environment (standard/professional only)
     td = data.get("test_data", {})
-    with st.expander("6. Test Data & Environment"):
-        if td.get("test_data_strategy"):
-            st.markdown(td["test_data_strategy"])
+    if td:
+        with st.expander("6. Test Data & Environment"):
+            if td.get("test_data_strategy"):
+                st.markdown(td["test_data_strategy"])
+            if td.get("test_environment"):
+                st.markdown(f"**Environment:**\n{td['test_environment']}")
+            if td.get("test_config"):
+                st.markdown(f"**Configuration:**\n{td['test_config']}")
+            if mode == "professional":
+                if td.get("pii_gdpr_handling"):
+                    st.markdown(f"**PII/GDPR Handling:**\n{td['pii_gdpr_handling']}")
+                if td.get("synthetic_data_generation"):
+                    st.markdown(f"**Synthetic Data Generation:**\n{td['synthetic_data_generation']}")
 
+    # 7. Acceptance Criteria (always present)
     ac = data.get("acceptance_criteria", {})
-    with st.expander("7. Acceptance Criteria"):
-        if ac.get("release_criteria"):
-            st.markdown(ac["release_criteria"])
+    if ac:
+        with st.expander("7. Acceptance Criteria"):
+            if ac.get("acceptance_scenarios"):
+                st.markdown(ac["acceptance_scenarios"])
+            if ac.get("release_criteria"):
+                st.markdown(f"**Release Criteria:**\n{ac['release_criteria']}")
+            if ac.get("defect_management"):
+                st.markdown(f"**Defect Management:**\n{ac['defect_management']}")
+            if mode == "professional":
+                if ac.get("uat_signoff"):
+                    st.markdown(f"**UAT Sign-off:**\n{ac['uat_signoff']}")
+                if ac.get("stakeholder_approval"):
+                    st.markdown(f"**Stakeholder Approval:**\n{ac['stakeholder_approval']}")
 
     st.divider()
+
+    # Use _get_active_steps() for the jump-to-step selectbox (exclude review step)
+    active = _get_active_steps()
+    active_no_review = [s for s in active if s["fn"] != step_review]
 
     col1, col2, col3 = st.columns([1, 1, 1])
     with col1:
@@ -757,8 +1035,8 @@ def step_review():
     with col2:
         edit_step = st.selectbox(
             "Jump to step:",
-            options=list(range(len(TDD_STEPS) - 1)),
-            format_func=lambda x: TDD_STEPS[x],
+            options=list(range(len(active_no_review))),
+            format_func=lambda x: active_no_review[x]["label"],
             key="tdd_review_jump",
         )
         if st.button("Go to Step", key="tdd_review_goto", use_container_width=True):
@@ -771,16 +1049,45 @@ def step_review():
             st.rerun()
 
 
-TDD_STEP_FUNCTIONS = [
-    step_test_strategy,
-    step_unit_test,
-    step_integration_test,
-    step_e2e_test,
-    step_test_cases,
-    step_test_data,
-    step_acceptance_criteria,
-    step_review,
+# ── Mode-aware step definitions (must be AFTER all step functions) ──────────
+
+_STEP_DEFS = [
+    {"label": "Test Strategy Overview", "fn": step_test_strategy, "modes": {"essential", "standard", "professional"}},
+    {"label": "Unit Test Plan", "fn": step_unit_test, "modes": {"standard", "professional"}},
+    {"label": "Integration Test Plan", "fn": step_integration_test, "modes": {"standard", "professional"}},
+    {"label": "E2E / System Test Plan", "fn": step_e2e_test, "modes": {"standard", "professional"}},
+    {"label": "Test Cases", "fn": step_test_cases, "modes": {"essential", "standard", "professional"}},
+    {"label": "Test Data & Environment", "fn": step_test_data, "modes": {"standard", "professional"}},
+    {"label": "Acceptance Criteria", "fn": step_acceptance_criteria, "modes": {"essential", "standard", "professional"}},
+    {"label": "Review & Generate", "fn": step_review, "modes": {"essential", "standard", "professional"}},
 ]
+
+
+def _get_active_steps():
+    mode = st.session_state.get("detail_mode", "standard")
+    return [s for s in _STEP_DEFS if mode in s["modes"]]
+
+
+def get_step_labels():
+    return [s["label"] for s in _get_active_steps()]
+
+
+def render_progress():
+    """Render interview progress bar."""
+    active = _get_active_steps()
+    current = st.session_state.current_step
+    total = len(active)
+    st.progress(current / (total - 1) if total > 1 else 0)
+
+    cols = st.columns(total)
+    for i, (col, step_def) in enumerate(zip(cols, active)):
+        with col:
+            if i < current:
+                st.markdown(f"<div style='text-align:center;font-size:11px;color:#4CAF50;'>&#10003;</div>", unsafe_allow_html=True)
+            elif i == current:
+                st.markdown(f"<div style='text-align:center;font-size:11px;color:#1976D2;font-weight:bold;'>&#9679;</div>", unsafe_allow_html=True)
+            else:
+                st.markdown(f"<div style='text-align:center;font-size:11px;color:#ccc;'>&#9675;</div>", unsafe_allow_html=True)
 
 
 def render_tdd_interview():
@@ -788,9 +1095,10 @@ def render_tdd_interview():
     render_progress()
     st.divider()
 
+    active = _get_active_steps()
     current = st.session_state.current_step
-    if current < len(TDD_STEP_FUNCTIONS):
-        TDD_STEP_FUNCTIONS[current]()
+    if current < len(active):
+        active[current]["fn"]()
     else:
         st.session_state.interview_complete = True
         st.rerun()
